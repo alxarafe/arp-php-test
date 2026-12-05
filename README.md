@@ -1,6 +1,6 @@
 # ARP PHP integration test application
 
-PHP 8.5 + MariaDB 12.3 + PDO, with no application framework or ORM. This is an
+PHP 8.6 + MariaDB 12.3 + PDO, with no application framework or ORM. This is an
 **application consuming ARP**, not an implementation of `arp-php`. The initial
 infrastructure is independent of ARP while its library API is being defined.
 
@@ -64,16 +64,18 @@ committed. Change development-only passwords before use outside local testing.
 
 ## Docker extensions and validation
 
-The official `php:8.5-cli-bookworm` image already includes DOM, Lexbor, mbstring,
-SimpleXML, XML and XMLWriter. The Dockerfile builds only `pdo_mysql` and `zip`,
+The official `php:8.6-cli-bookworm` image already includes DOM, Lexbor, SimpleXML,
+XML and XMLWriter. The Dockerfile builds `mbstring`, `pdo_mysql` and `zip`,
 installs `unzip`, and checks all required PHP extensions during the build.
 Rebuilding DOM separately is unnecessary and can fail to find the bundled
 Lexbor headers (`lexbor/html/parser.h`).
 
 Composer installs the versions in `composer.lock` at application startup and
-generates `vendor/autoload.php` before initializing the module registry.
+generates `vendor/autoload.php` before initializing the module registry. Runtime
+dependencies are Symfony YAML and Symfony Dotenv 8.2; PHPUnit 13.5 is the
+development test runner.
 
-Validated with PHP 8.5.12 and MariaDB 12.3.3: Docker build and startup, Composer
+Validated with PHP 8.6.0 and MariaDB 12.3.3: Docker build and startup, Composer
 installation and platform requirements, HTTP `/health`, catalog discovery,
 installation, enable/disable, diagnosis, and enabled-state persistence after
 restarting both services. `bin/check` passed 4 unit tests (5 assertions) and

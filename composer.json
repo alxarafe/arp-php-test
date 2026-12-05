@@ -1,17 +1,17 @@
 {
   "name": "alxarafe/arp-php-test",
-  "description": "PHP 8.5 modular integration test application for ARP",
+  "description": "PHP 8.6 modular integration test application for ARP",
   "type": "project",
   "license": "Apache-2.0",
   "require": {
-    "php": "^8.5",
+    "php": ">=8.6",
     "ext-pdo": "*",
     "ext-pdo_mysql": "*",
-    "symfony/yaml": "^8.0",
-    "symfony/dotenv": "^8.0"
+    "symfony/yaml": "^8.2",
+    "symfony/dotenv": "^8.2"
   },
   "require-dev": {
-    "phpunit/phpunit": "^12.5"
+    "phpunit/phpunit": "^13.5"
   },
   "autoload": {
     "psr-4": { "ArpPhpTest\\": "src/" }
