@@ -1,8 +1,8 @@
 # ARP PHP integration test application
 
 PHP 8.6 + MariaDB 12.3 + PDO, with no application framework or ORM. This is an
-**application consuming ARP**, not an implementation of `arp-php`. The initial
-infrastructure is independent of ARP while its library API is being defined.
+**application consuming ARP** through its public Composer API, not an
+implementation of `arp-php`.
 
 ## Run locally
 
@@ -21,10 +21,29 @@ docker compose exec app php bin/console modules:diagnose
 To deactivate without dropping tables:
 `docker compose exec app php bin/console modules:disable catalog`.
 
-The starter does not yet depend on an unpublished `arp-php` package. Once the
-library provides a public Composer interface, add a local Composer path repository
-pointing at `../arp-php`, pin its version, and register its services from module
-bootstraps. Do not copy ARP internals into this application.
+## ARP-PHP dependency
+
+`arp-php` has no published release yet, so it is installed from its Git
+repository. `composer.json` tracks `alxarafe/arp-php:dev-main`, while
+`composer.lock` pins the reproducible commit
+`3ea389cf1b9e3de723172be336151186ac78d66f`; installs use the lock file.
+
+```bash
+docker compose run --rm app composer install
+```
+
+To update the dependency, resolve `dev-main` again and commit the resulting
+lock reference:
+
+```bash
+docker compose run --rm app composer update alxarafe/arp-php --with-dependencies
+```
+
+Verify the `source.reference` for `alxarafe/arp-php` in `composer.lock`, then
+commit both `composer.json` and `composer.lock`. The application consumes only
+the public dictionary API (`CatalogBuilder`, `Source`, `Catalog`); do not copy
+ARP internals or add local absolute path repositories. The test fixture builds a
+small dictionary and validates both accepted and rejected values.
 
 ## Module lifecycle (PHP-TEST-MOD-001 MVP)
 
@@ -72,11 +91,11 @@ Lexbor headers (`lexbor/html/parser.h`).
 
 Composer installs the versions in `composer.lock` at application startup and
 generates `vendor/autoload.php` before initializing the module registry. Runtime
-dependencies are Symfony YAML and Symfony Dotenv 8.2; PHPUnit 13.5 is the
-development test runner.
+dependencies are Symfony YAML and Symfony Dotenv 8.2, plus the pinned ARP-PHP
+revision; PHPUnit 13.5 is the development test runner.
 
 Validated with PHP 8.6.0 and MariaDB 12.3.3: Docker build and startup, Composer
 installation and platform requirements, HTTP `/health`, catalog discovery,
 installation, enable/disable, diagnosis, and enabled-state persistence after
-restarting both services. `bin/check` passed 4 unit tests (5 assertions) and
+restarting both services. `bin/check` passed 5 unit tests (12 assertions) and
 1 integration test (7 assertions). Run it again after subsequent changes.
