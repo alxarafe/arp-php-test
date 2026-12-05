@@ -3,12 +3,19 @@
   "description": "PHP 8.6 modular integration test application for ARP",
   "type": "project",
   "license": "Apache-2.0",
+  "repositories": [
+    {
+      "type": "vcs",
+      "url": "https://github.com/alxarafe/arp-php.git"
+    }
+  ],
   "require": {
     "php": ">=8.6",
     "ext-pdo": "*",
     "ext-pdo_mysql": "*",
-    "symfony/yaml": "^8.2",
-    "symfony/dotenv": "^8.2"
+    "alxarafe/arp-php": "dev-main",
+    "symfony/dotenv": "^8.2",
+    "symfony/yaml": "^8.2"
   },
   "require-dev": {
     "phpunit/phpunit": "^13.5"

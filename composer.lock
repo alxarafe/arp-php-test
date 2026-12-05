@@ -4,8 +4,111 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "ff42aa1589b8337af5b97b4a15f5f269",
+    "content-hash": "01404f4e850ede36a883624e3ddf7520",
     "packages": [
+        {
+            "name": "alxarafe/arp-php",
+            "version": "dev-main",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/alxarafe/arp-php.git",
+                "reference": "3ea389cf1b9e3de723172be336151186ac78d66f"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/alxarafe/arp-php/zipball/3ea389cf1b9e3de723172be336151186ac78d66f",
+                "reference": "3ea389cf1b9e3de723172be336151186ac78d66f",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=8.6",
+                "symfony/yaml": "^8.2"
+            },
+            "require-dev": {
+                "squizlabs/php_codesniffer": "^4.0"
+            },
+            "default-branch": true,
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Alxarafe\\Arp\\Dictionary\\": "src/",
+                    "Alxarafe\\Arp\\Cds\\Physical\\": [
+                        "src/Cds/Physical/",
+                        "providers/mariadb/src/",
+                        "providers/mysql/src/",
+                        "providers/postgresql/src/",
+                        "providers/sqlserver/src/"
+                    ],
+                    "Alxarafe\\Arp\\Sql\\": "providers/sql/src/",
+                    "Alxarafe\\Arp\\MariaDb\\": "providers/mariadb/src/",
+                    "Alxarafe\\Arp\\MySql\\": "providers/mysql/src/",
+                    "Alxarafe\\Arp\\PostgreSql\\": "providers/postgresql/src/",
+                    "Alxarafe\\Arp\\SqlServer\\": "providers/sqlserver/src/"
+                }
+            },
+            "scripts": {
+                "test": [
+                    "@test:conformance",
+                    "@test:runtime",
+                    "@test:cds-read",
+                    "@test:listget",
+                    "@test:crud",
+                    "@test:seed",
+                    "@test:integer",
+                    "@test:core",
+                    "@test:adapter-port",
+                    "@test:core-classification"
+                ],
+                "test:conformance": [
+                    "@php tests/conformance.php"
+                ],
+                "test:runtime": [
+                    "@php tests/runtime.php"
+                ],
+                "test:structure": [
+                    "bash tests/structure.sh"
+                ],
+                "test:cds-read": [
+                    "@php tests/cds-read.php"
+                ],
+                "test:listget": [
+                    "@php tests/listget.php"
+                ],
+                "lint": [
+                    "@php vendor/bin/phpcs"
+                ],
+                "fix": [
+                    "@php vendor/bin/phpcbf"
+                ],
+                "test:crud": [
+                    "@php tests/crud.php"
+                ],
+                "test:seed": [
+                    "@php tests/seed.php"
+                ],
+                "test:integer": [
+                    "@php tests/integer.php"
+                ],
+                "test:core": [
+                    "@php tests/core-contract.php"
+                ],
+                "test:adapter-port": [
+                    "@php tests/adapter-port.php"
+                ],
+                "test:core-classification": [
+                    "@php tests/core-classification.php"
+                ]
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Infrastructure-independent ARP scalar dictionary",
+            "support": {
+                "source": "https://github.com/alxarafe/arp-php/tree/main",
+                "issues": "https://github.com/alxarafe/arp-php/issues"
+            },
+            "time": "2026-12-05T13:46:37+00:00"
+        },
         {
             "name": "symfony/dotenv",
             "version": "v8.2.0",
@@ -2211,7 +2314,9 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {},
+    "stability-flags": {
+        "alxarafe/arp-php": 20
+    },
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {
