@@ -120,8 +120,12 @@ final class ModuleManager
         $visiting = [];
         $ordered = [];
         $visit = function (string $id) use (&$visit, &$visited, &$visiting, &$ordered, $states): void {
-            if (isset($visited[$id])) return;
-            if (isset($visiting[$id])) throw new DomainException("Cyclic module dependency: {$id}");
+            if (isset($visited[$id])) {
+                return;
+            }
+            if (isset($visiting[$id])) {
+                throw new DomainException("Cyclic module dependency: {$id}");
+            }
             $manifest = $this->module($id);
             $visiting[$id] = true;
             foreach ($manifest->dependencies as $dependency) {
@@ -135,7 +139,9 @@ final class ModuleManager
             $ordered[] = $id;
         };
         foreach ($states as $id => $state) {
-            if ($state['enabled']) $visit($id);
+            if ($state['enabled']) {
+                $visit($id);
+            }
         }
         return $ordered;
     }

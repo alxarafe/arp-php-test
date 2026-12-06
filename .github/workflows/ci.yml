@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   checks:
-    name: Composer, platform and tests
+    name: Composer, quality and tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -53,7 +53,7 @@ jobs:
       - name: Check platform requirements
         run: docker compose exec -T app composer check-platform-reqs
 
-      - name: Run unit and integration tests
+      - name: Run quality checks and tests
         run: ./bin/check
 
       - name: Stop services
