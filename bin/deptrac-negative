@@ -1,0 +1,168 @@
+#!/bin/sh
+set -eu
+
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT HUP INT TERM
+
+mkdir -p "$tmp/src" "$tmp/modules/catalog" "$tmp/modules/other" "$tmp/tests"
+
+cat > "$tmp/src/ForbiddenCoreToModule.php" <<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace Fixture\Core;
+
+use Fixture\Modules\Catalog\CatalogModule;
+
+final class ForbiddenCoreToModule
+{
+    public function __construct(CatalogModule $module)
+    {
+    }
+}
+PHP
+
+cat > "$tmp/src/ForbiddenCoreToTests.php" <<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace Fixture\Core;
+
+use Fixture\Tests\FixtureTest;
+
+final class ForbiddenCoreToTests
+{
+    public function __construct(FixtureTest $test)
+    {
+    }
+}
+PHP
+
+cat > "$tmp/src/ForbiddenCoreToArpInternal.php" <<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace Fixture\Core;
+
+use Alxarafe\Arp\Dictionary\Internal\Parser;
+
+final class ForbiddenCoreToArpInternal
+{
+    public function __construct(Parser $parser)
+    {
+    }
+}
+PHP
+
+cat > "$tmp/modules/catalog/CatalogModule.php" <<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace Fixture\Modules\Catalog;
+
+use Fixture\Modules\Other\OtherModule;
+
+final class CatalogModule
+{
+    public function __construct(OtherModule $other)
+    {
+    }
+}
+PHP
+
+cat > "$tmp/modules/other/OtherModule.php" <<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace Fixture\Modules\Other;
+
+final class OtherModule
+{
+}
+PHP
+
+cat > "$tmp/tests/FixtureTest.php" <<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace Fixture\Tests;
+
+final class FixtureTest
+{
+}
+PHP
+
+cat > "$tmp/deptrac.yaml" <<'YAML'
+deptrac:
+  paths:
+    - src
+    - modules
+    - tests
+  layers:
+    - name: Core
+      collectors:
+        - type: directory
+          value: src
+    - name: ModuleCatalog
+      collectors:
+        - type: directory
+          value: modules/catalog
+    - name: ModuleOther
+      collectors:
+        - type: directory
+          value: modules/other
+    - name: Tests
+      collectors:
+        - type: directory
+          value: tests
+    - name: ArpPublic
+      collectors:
+        - type: classNameRegex
+          value: '#^Alxarafe\\Arp\\(?!Dictionary\\Internal\\)#'
+    - name: ArpInternal
+      collectors:
+        - type: classNameRegex
+          value: '#^Alxarafe\\Arp\\Dictionary\\Internal\\#'
+  ruleset:
+    Core:
+      - ArpPublic
+    ModuleCatalog:
+      - Core
+      - ArpPublic
+    ModuleOther:
+      - Core
+      - ArpPublic
+    Tests:
+      - Core
+      - ModuleCatalog
+      - ModuleOther
+      - ArpPublic
+YAML
+
+if (cd "$tmp" && "$root/vendor/bin/deptrac" analyse --no-cache --fail-on-uncovered >"$tmp/output" 2>&1); then
+    printf '%s\n' 'Deptrac did not detect the forbidden fixture dependencies.' >&2
+    cat "$tmp/output" >&2
+    exit 1
+fi
+
+for token in \
+    ForbiddenCoreToModule \
+    ForbiddenCoreToTests \
+    ForbiddenCoreToArpInternal \
+    OtherModule
+do
+    if ! grep -Fq "$token" "$tmp/output"; then
+        printf 'Deptrac did not report the expected violation for %s.\n' "$token" >&2
+        cat "$tmp/output" >&2
+        exit 1
+    fi
+done
+
+printf '%s\n' 'Deptrac negative checks detected all forbidden fixture dependencies.'

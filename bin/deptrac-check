@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+vendor/bin/deptrac analyse --no-cache --fail-on-uncovered
+output=$(vendor/bin/deptrac debug:unassigned --no-cache)
+if [ "$output" != "There are no unassigned tokens." ]; then
+    printf '%s\n' "$output" >&2
+    printf '%s\n' 'Deptrac found unassigned tokens.' >&2
+    exit 1
+fi

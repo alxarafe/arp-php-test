@@ -53,7 +53,7 @@ jobs:
       - name: Check platform requirements
         run: docker compose exec -T app composer check-platform-reqs
 
-      - name: Run quality checks and tests
+      - name: Run quality, architecture checks and tests
         run: ./bin/check
 
       - name: Stop services

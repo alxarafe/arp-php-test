@@ -1,0 +1,46 @@
+deptrac:
+  paths:
+    - src
+    - modules
+    - tests
+  layers:
+    - name: Core
+      collectors:
+        - type: directory
+          value: src
+    - name: ModuleCatalog
+      collectors:
+        - type: directory
+          value: modules/catalog
+    - name: Tests
+      collectors:
+        - type: directory
+          value: tests
+    - name: ArpPublic
+      collectors:
+        - type: classNameRegex
+          value: '#^Alxarafe\\Arp\\(?!Dictionary\\Internal\\)#'
+    - name: ArpInternal
+      collectors:
+        - type: classNameRegex
+          value: '#^Alxarafe\\Arp\\Dictionary\\Internal\\#'
+    - name: Symfony
+      collectors:
+        - type: classNameRegex
+          value: '#^Symfony\\#'
+    - name: PhpUnit
+      collectors:
+        - type: classNameRegex
+          value: '#^PHPUnit\\#'
+  ruleset:
+    Core:
+      - ArpPublic
+      - Symfony
+    ModuleCatalog:
+      - Core
+      - ArpPublic
+    Tests:
+      - Core
+      - ModuleCatalog
+      - ArpPublic
+      - PhpUnit

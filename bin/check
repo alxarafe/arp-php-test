@@ -2,6 +2,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 docker compose exec -T app composer analyse
+docker compose exec -T app composer arch:test
 docker compose exec -T app composer cs
 docker compose exec -T app composer test
 docker compose exec -T -e DB_NAME=arp_php_test_integration app composer test:integration
