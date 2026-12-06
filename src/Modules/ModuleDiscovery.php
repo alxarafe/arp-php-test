@@ -9,7 +9,9 @@ use Symfony\Component\Yaml\Yaml;
 
 final class ModuleDiscovery
 {
-    public function __construct(private readonly string $modulesDirectory) {}
+    public function __construct(private readonly string $modulesDirectory)
+    {
+    }
 
     /** @return array<string, ModuleManifest> */
     public function discover(): array

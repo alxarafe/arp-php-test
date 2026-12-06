@@ -37,7 +37,9 @@ YAML
 
         $resolved = $catalog->resolve('example.status');
         self::assertTrue($resolved['valid']);
-        self::assertSame('ENUM', $resolved['descriptor']->type);
+        $descriptor = $resolved['descriptor'];
+        self::assertInstanceOf(\stdClass::class, $descriptor);
+        self::assertSame('ENUM', $descriptor->type);
 
         self::assertTrue($catalog->validate('example.status', 'active')['valid']);
         self::assertFalse($catalog->validate('example.status', 'archived')['valid']);

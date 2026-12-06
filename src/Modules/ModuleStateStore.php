@@ -8,7 +8,9 @@ use PDO;
 
 final class ModuleStateStore
 {
-    public function __construct(private readonly PDO $db) {}
+    public function __construct(private readonly PDO $db)
+    {
+    }
 
     public function initialize(): void
     {
@@ -25,12 +27,24 @@ SQL);
     /** @return array<string, array{version: string, enabled: bool}> */
     public function installed(): array
     {
-        $rows = $this->db->query('SELECT id, version, enabled FROM app_modules')->fetchAll();
+        $statement = $this->db->query('SELECT id, version, enabled FROM app_modules');
+        if ($statement === false) {
+            throw new \RuntimeException('Cannot read installed modules');
+        }
         $result = [];
-        foreach ($rows as $row) {
-            $result[(string) $row['id']] = [
-                'version' => (string) $row['version'],
-                'enabled' => (bool) $row['enabled'],
+        foreach ($statement->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $id = $row['id'] ?? null;
+            $version = $row['version'] ?? null;
+            $enabled = $row['enabled'] ?? null;
+            if (!is_string($id) || !is_string($version) || !is_scalar($enabled)) {
+                continue;
+            }
+            $result[$id] = [
+                'version' => $version,
+                'enabled' => (bool) $enabled,
             ];
         }
         return $result;

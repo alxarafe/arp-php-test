@@ -11,7 +11,9 @@ final class ModuleContext
     /** @var array<string, mixed> */
     private array $capabilities = [];
 
-    public function __construct(public readonly string $moduleId, public readonly PDO $db) {}
+    public function __construct(public readonly string $moduleId, public readonly PDO $db)
+    {
+    }
 
     public function registerCapability(string $name, mixed $value): void
     {

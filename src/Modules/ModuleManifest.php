@@ -16,7 +16,8 @@ final readonly class ModuleManifest
         public string $directory,
         public string $entrypoint,
         public array $dependencies,
-    ) {}
+    ) {
+    }
 
     /** @param array<mixed> $data */
     public static function fromArray(array $data, string $directory): self
