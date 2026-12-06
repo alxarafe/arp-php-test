@@ -18,6 +18,7 @@
     "symfony/yaml": "^8.2"
   },
   "require-dev": {
+    "deptrac/deptrac": "^4.7",
     "phpstan/phpstan": "^2.4",
     "phpunit/phpunit": "^13.5",
     "squizlabs/php_codesniffer": "^4.0"
@@ -30,6 +31,12 @@
   },
   "scripts": {
     "analyse": "phpstan analyse --memory-limit=512M",
+    "arch": "sh bin/deptrac-check",
+    "arch:negative": "sh bin/deptrac-negative",
+    "arch:test": [
+      "@arch",
+      "@arch:negative"
+    ],
     "cs": "phpcs",
     "cs:fix": "phpcbf",
     "test": "phpunit --testsuite unit",
