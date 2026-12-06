@@ -75,6 +75,15 @@ concurrently. `./bin/check` invokes both suites in the container.
 This infrastructure does **not** yet claim ARP-DICT-001 conformance. The sample
 catalog and reference tables provide a future integration fixture for the SKU.
 
+## Continuous integration
+
+GitHub Actions runs `.github/workflows/ci.yml` on every push and pull request.
+It starts the existing Docker Compose stack with PHP 8.6 and MariaDB 12.3, checks
+the diff for whitespace errors, validates `composer.json`/`composer.lock`, checks
+the platform requirements, and runs `./bin/check` for both test suites. The
+integration suite always targets the dedicated `arp_php_test_integration`
+database created by `docker/mariadb/init.sh`, never the application database.
+
 ## Environment
 
 `APP_PORT` defaults to 8088 and is bound to loopback. Do not expose the demo HTTP
