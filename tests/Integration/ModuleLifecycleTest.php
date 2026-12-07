@@ -119,7 +119,7 @@ final class ModuleLifecycleTest extends TestCase
         self::assertSame('enabled', $manager->list()[1]['state']);
     }
 
-    public function testMissingDependencyCannotBeSatisfiedByStaleState(): void
+    public function testInstallRejectsDependencyInstalledButNotDiscovered(): void
     {
         $this->fixture->addModule(
             'orphan',
@@ -135,11 +135,9 @@ final class ModuleLifecycleTest extends TestCase
         );
 
         $this->db->exec("INSERT INTO app_modules (id, version, enabled) VALUES ('ghost', '1.0.0', FALSE)");
-        $manager->install('orphan');
-
         self::assertDomainError(
-            static fn () => $manager->enable('orphan'),
-            'Enable dependency first: ghost',
+            static fn () => $manager->install('orphan'),
+            'Dependency module not discovered: ghost',
         );
 
         $states = [];
@@ -147,7 +145,51 @@ final class ModuleLifecycleTest extends TestCase
             $states[$row['id']] = $row['state'];
         }
         self::assertSame('missing', $states['ghost']);
-        self::assertSame('installed', $states['orphan']);
+        self::assertSame('discovered', $states['orphan']);
+    }
+
+    public function testDisablingIsBlockedWhenEnabledModuleDisappears(): void
+    {
+        $this->fixture->addModule(
+            'alpha',
+            ModuleFixture::manifest('alpha'),
+            self::noopBootstrap(),
+        );
+        $this->fixture->addModule(
+            'beta',
+            ModuleFixture::manifest('beta', ['alpha']),
+            self::noopBootstrap(),
+        );
+        $manager = new ModuleManager($this->db, $this->fixture->directory);
+        $manager->initialize();
+        $manager->install('alpha');
+        $manager->install('beta');
+        $manager->enable('alpha');
+        $manager->enable('beta');
+
+        $this->fixture->removeModule('beta');
+        $manager = new ModuleManager($this->db, $this->fixture->directory);
+        $manager->initialize();
+
+        $states = [];
+        foreach ($manager->list() as $row) {
+            $states[$row['id']] = $row['state'];
+        }
+        self::assertSame('enabled', $states['alpha']);
+        self::assertSame('missing', $states['beta']);
+
+        self::assertDomainError(
+            static fn () => $manager->disable('alpha'),
+            'Enabled module missing from discovery: beta',
+        );
+        self::assertDomainErrorContains(
+            static fn () => $manager->loadOrder(),
+            'Installed module missing from discovery: beta',
+        );
+
+        $store = new ModuleStateStore($this->db);
+        self::assertTrue($store->installed()['alpha']['enabled']);
+        self::assertTrue($store->installed()['beta']['enabled']);
     }
 
     public function testDetectsCyclicDependenciesAndRollsBackEnable(): void

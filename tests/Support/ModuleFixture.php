@@ -72,13 +72,28 @@ final class ModuleFixture
         return $this->directory . '/' . $moduleId . ($relativePath === '' ? '' : '/' . $relativePath);
     }
 
+    public function removeModule(string $moduleId): void
+    {
+        $this->removeDirectory($this->modulePath($moduleId));
+    }
+
     public function cleanup(): void
     {
-        if (!is_dir($this->directory)) {
+        $this->removeDirectory($this->directory);
+    }
+
+    public function __destruct()
+    {
+        $this->cleanup();
+    }
+
+    private function removeDirectory(string $path): void
+    {
+        if (!is_dir($path)) {
             return;
         }
         $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($this->directory, FilesystemIterator::SKIP_DOTS),
+            new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS),
             RecursiveIteratorIterator::CHILD_FIRST,
         );
         foreach ($iterator as $item) {
@@ -91,11 +106,6 @@ final class ModuleFixture
                 unlink($item->getPathname());
             }
         }
-        rmdir($this->directory);
-    }
-
-    public function __destruct()
-    {
-        $this->cleanup();
+        rmdir($path);
     }
 }
