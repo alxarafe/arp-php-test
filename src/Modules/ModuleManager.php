@@ -57,6 +57,9 @@ final class ModuleManager
             if (!isset($states[$dependency])) {
                 throw new DomainException("Install dependency first: {$dependency}");
             }
+            if (!isset($this->discovered[$dependency])) {
+                throw new DomainException("Dependency module not discovered: {$dependency}");
+            }
         }
         $sqlDirectory = $module->directory . '/database/install';
         if (is_dir($sqlDirectory)) {
@@ -83,7 +86,10 @@ final class ModuleManager
             throw new DomainException("Install module first: {$id}");
         }
         foreach ($module->dependencies as $dependency) {
-            if (!isset($this->discovered[$dependency]) || !($states[$dependency]['enabled'] ?? false)) {
+            if (!isset($this->discovered[$dependency])) {
+                throw new DomainException("Dependency module not discovered: {$dependency}");
+            }
+            if (!($states[$dependency]['enabled'] ?? false)) {
                 throw new DomainException("Enable dependency first: {$dependency}");
             }
         }
@@ -103,6 +109,16 @@ final class ModuleManager
         $states = $this->store->installed();
         if (!isset($states[$id])) {
             throw new DomainException("Module not installed: {$id}");
+        }
+        $missing = [];
+        foreach ($states as $otherId => $state) {
+            if ($state['enabled'] && !isset($this->discovered[$otherId])) {
+                $missing[] = $otherId;
+            }
+        }
+        if ($missing !== []) {
+            sort($missing);
+            throw new DomainException('Enabled module missing from discovery: ' . implode(', ', $missing));
         }
         foreach ($this->discovered as $other) {
             if (($states[$other->id]['enabled'] ?? false) && in_array($id, $other->dependencies, true)) {
@@ -125,6 +141,9 @@ final class ModuleManager
             }
             if (isset($visiting[$id])) {
                 throw new DomainException("Cyclic module dependency: {$id}");
+            }
+            if (!isset($this->discovered[$id])) {
+                throw new DomainException("Installed module missing from discovery: {$id}");
             }
             $manifest = $this->module($id);
             $visiting[$id] = true;

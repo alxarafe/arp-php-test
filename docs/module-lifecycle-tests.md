@@ -23,19 +23,33 @@ Alcance: descubrimiento, manifiestos y ciclo de vida (`install`, `enable`,
 - Instalación, activación, desactivación y reactivación.
 - Persistencia del estado entre instancias de `ModuleManager`.
 - Dependencia no instalada, inexistente y desactivada.
-- Dependencia obsoleta instalada en base de datos pero ausente del
-  descubrimiento.
+- Rechazo de instalación cuando una dependencia figura instalada en base de
+  datos pero no es descubrible.
+- Bloqueo de `disable` y diagnóstico explícito cuando un módulo activo ha
+  desaparecido físicamente del descubrimiento.
 - Detección de ciclos en `loadOrder` y reversión de `enable` al detectar un ciclo.
 - Bloqueo de `disable` cuando existe un dependiente activo descubierto.
 - `bootstrap.php` se ejecuta solo para módulos instalados y activos; no se
   ejecuta al descubrir, instalar o activar, y deja de ejecutarse al desactivar.
 - La desactivación conserva las tablas y los datos instalados.
 
+## Defectos corregidos
+
+- `install` exige que cada dependencia esté instalada y descubierta. Una fila
+  obsoleta en `app_modules` ya no permite instalar el dependiente: se emite
+  `Dependency module not discovered: <id>` antes de ejecutar SQL o escribir
+  estado.
+- `disable` rechaza la operación si existe algún módulo instalado y activo
+  ausente del descubrimiento, con `Enabled module missing from discovery: <ids>`,
+  sin modificar estados. `loadOrder` emite
+  `Installed module missing from discovery: <id>` para el mismo caso.
+
 ## Escenarios pendientes o limitados
 
-- `disable` solo comprueba dependientes presentes en el descubrimiento. Un
-  dependiente activo instalado cuya carpeta ya no existe no bloquea la
-  desactivación y deja el arranque posterior en estado inconsistente.
+- La comprobación de `disable` es conservadora: como no se persiste el grafo de
+  dependencias, no puede saberse si el módulo activo ausente depende del módulo
+  que se pretende desactivar. Una comprobación precisa exigiría persistir las
+  dependencias instaladas, un cambio de esquema fuera del alcance de esta tarea.
 - La comprobación de identificadores duplicados en `ModuleDiscovery` no es
   alcanzable con el sistema de ficheros convencional, porque el manifiesto exige
   que el id coincida con el nombre de la carpeta.
