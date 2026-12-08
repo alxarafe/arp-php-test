@@ -183,6 +183,15 @@ final class ModuleManager
         return $out;
     }
 
+    public function effectiveCatalog(): EffectiveCatalog
+    {
+        $modules = [];
+        foreach ($this->loadOrder() as $id) {
+            $modules[] = $this->module($id);
+        }
+        return (new ModuleDictionaryCatalog())->build($modules);
+    }
+
     private function module(string $id): ModuleManifest
     {
         return $this->discovered[$id] ?? throw new DomainException("Unknown module: {$id}");

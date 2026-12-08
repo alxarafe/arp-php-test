@@ -45,6 +45,34 @@ final class ModuleManifestTest extends TestCase
         self::assertSame(['alpha', 'beta-1'], $module->dependencies);
     }
 
+    public function testManifestWithoutArpDeclaresNoDictionaries(): void
+    {
+        $module = ModuleManifest::fromArray([
+            'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+            'entrypoint' => 'bootstrap.php',
+        ], $this->dir);
+        self::assertSame([], $module->dictionaries);
+    }
+
+    public function testManifestAcceptsDictionaryDeclarations(): void
+    {
+        $module = ModuleManifest::fromArray([
+            'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+            'entrypoint' => 'bootstrap.php',
+            'arp' => ['dictionaries' => ['dictionaries/product.yaml', 'dictionaries/other.json']],
+        ], $this->dir);
+        self::assertSame(['dictionaries/product.yaml', 'dictionaries/other.json'], $module->dictionaries);
+    }
+
+    public function testManifestAcceptsEmptyArpConfiguration(): void
+    {
+        $module = ModuleManifest::fromArray([
+            'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+            'entrypoint' => 'bootstrap.php', 'arp' => [],
+        ], $this->dir);
+        self::assertSame([], $module->dictionaries);
+    }
+
     /** @return iterable<string, array{array<string, mixed>, string}> */
     public static function invalidManifests(): iterable
     {
@@ -107,6 +135,70 @@ final class ModuleManifestTest extends TestCase
                 'entrypoint' => 'bootstrap.php', 'dependencies' => ['alpha', 'alpha'],
             ],
             'Duplicate dependencies',
+        ];
+        yield 'arp must be a map' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php', 'arp' => ['dictionaries'],
+            ],
+            'Invalid arp configuration',
+        ];
+        yield 'unknown arp property' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php', 'arp' => ['unexpected' => []],
+            ],
+            'Unknown arp configuration property: unexpected',
+        ];
+        yield 'dictionaries must be a list' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php', 'arp' => ['dictionaries' => ['a' => 'b']],
+            ],
+            'Invalid dictionaries',
+        ];
+        yield 'dictionary path must be a string' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php', 'arp' => ['dictionaries' => [123]],
+            ],
+            'Invalid dictionary path',
+        ];
+        yield 'absolute dictionary path' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php', 'arp' => ['dictionaries' => ['/etc/passwd']],
+            ],
+            'Unsafe dictionary path',
+        ];
+        yield 'traversal dictionary path' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php', 'arp' => ['dictionaries' => ['../outside.yaml']],
+            ],
+            'Unsafe dictionary path',
+        ];
+        yield 'dot segment dictionary path' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php', 'arp' => ['dictionaries' => ['dictionaries/./product.yaml']],
+            ],
+            'Unsafe dictionary path',
+        ];
+        yield 'backslash dictionary path' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php', 'arp' => ['dictionaries' => ['dictionaries\\product.yaml']],
+            ],
+            'Unsafe dictionary path',
+        ];
+        yield 'duplicate dictionary path' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['dictionaries' => ['dictionaries/product.yaml', 'dictionaries/product.yaml']],
+            ],
+            'Duplicate dictionary path',
         ];
     }
 
