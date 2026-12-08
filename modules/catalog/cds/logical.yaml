@@ -1,0 +1,9 @@
+apiVersion: arp.logical/v1
+id: catalog.product
+physical: catalog.products
+fields:
+  sku:
+    dictionary: catalog.product.sku
+    label: SKU
+  name:
+    label: Name

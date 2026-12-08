@@ -45,13 +45,14 @@ final class ModuleManifestTest extends TestCase
         self::assertSame(['alpha', 'beta-1'], $module->dependencies);
     }
 
-    public function testManifestWithoutArpDeclaresNoDictionaries(): void
+    public function testManifestWithoutArpDeclaresNoDictionariesOrCds(): void
     {
         $module = ModuleManifest::fromArray([
             'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
             'entrypoint' => 'bootstrap.php',
         ], $this->dir);
         self::assertSame([], $module->dictionaries);
+        self::assertSame(['physical' => [], 'logical' => [], 'projections' => []], $module->cds);
     }
 
     public function testManifestAcceptsDictionaryDeclarations(): void
@@ -64,6 +65,26 @@ final class ModuleManifestTest extends TestCase
         self::assertSame(['dictionaries/product.yaml', 'dictionaries/other.json'], $module->dictionaries);
     }
 
+    public function testManifestAcceptsCdsDeclarations(): void
+    {
+        $module = ModuleManifest::fromArray([
+            'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+            'entrypoint' => 'bootstrap.php',
+            'arp' => [
+                'cds' => [
+                    'physical' => ['cds/physical.yaml'],
+                    'logical' => ['cds/logical.yaml'],
+                    'projections' => ['cds/projection.yaml'],
+                ],
+            ],
+        ], $this->dir);
+        self::assertSame([
+            'physical' => ['cds/physical.yaml'],
+            'logical' => ['cds/logical.yaml'],
+            'projections' => ['cds/projection.yaml'],
+        ], $module->cds);
+    }
+
     public function testManifestAcceptsEmptyArpConfiguration(): void
     {
         $module = ModuleManifest::fromArray([
@@ -71,6 +92,7 @@ final class ModuleManifestTest extends TestCase
             'entrypoint' => 'bootstrap.php', 'arp' => [],
         ], $this->dir);
         self::assertSame([], $module->dictionaries);
+        self::assertSame(['physical' => [], 'logical' => [], 'projections' => []], $module->cds);
     }
 
     /** @return iterable<string, array{array<string, mixed>, string}> */
@@ -199,6 +221,52 @@ final class ModuleManifestTest extends TestCase
                 'arp' => ['dictionaries' => ['dictionaries/product.yaml', 'dictionaries/product.yaml']],
             ],
             'Duplicate dictionary path',
+        ];
+        yield 'cds must be a map' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php', 'arp' => ['cds' => ['physical']],
+            ],
+            'Invalid cds configuration',
+        ];
+        yield 'unknown cds property' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php', 'arp' => ['cds' => ['unexpected' => []]],
+            ],
+            'Unknown cds configuration property: unexpected',
+        ];
+        yield 'cds physical must be a list' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['cds' => ['physical' => ['a' => 'b']]],
+            ],
+            'Invalid cds physical',
+        ];
+        yield 'cds path must be a string' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['cds' => ['logical' => [123]]],
+            ],
+            'Invalid cds logical path',
+        ];
+        yield 'unsafe cds path' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['cds' => ['projections' => ['../outside.yaml']]],
+            ],
+            'Unsafe cds projections path',
+        ];
+        yield 'duplicate cds path' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['cds' => ['physical' => ['cds/physical.yaml', 'cds/physical.yaml']]],
+            ],
+            'Duplicate cds physical path',
         ];
     }
 

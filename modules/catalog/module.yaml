@@ -6,3 +6,10 @@ dependencies: []
 arp:
   dictionaries:
     - dictionaries/product.yaml
+  cds:
+    physical:
+      - cds/physical.yaml
+    logical:
+      - cds/logical.yaml
+    projections:
+      - cds/projection.yaml

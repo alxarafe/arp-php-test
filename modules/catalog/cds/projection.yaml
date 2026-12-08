@@ -1,0 +1,10 @@
+apiVersion: arp.projection/v1
+id: catalog.product.view
+source:
+  entity: catalog.product
+fields:
+  - sku
+  - name
+operations:
+  - LIST
+  - GET

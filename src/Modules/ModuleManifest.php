@@ -11,6 +11,7 @@ final readonly class ModuleManifest
     /**
      * @param list<string> $dependencies
      * @param list<string> $dictionaries
+     * @param array{physical: list<string>, logical: list<string>, projections: list<string>} $cds
      */
     public function __construct(
         public string $id,
@@ -20,6 +21,7 @@ final readonly class ModuleManifest
         public string $entrypoint,
         public array $dependencies,
         public array $dictionaries,
+        public array $cds,
     ) {
     }
 
@@ -66,57 +68,107 @@ final readonly class ModuleManifest
         if (count($dependencies) !== count(array_unique($dependencies))) {
             throw new InvalidArgumentException("Duplicate dependencies for '{$id}'");
         }
-        $dictionaries = self::dictionaries($data, $id);
-        return new self($id, $name, $version, $directory, $entrypoint, $dependencies, $dictionaries);
+        $arp = self::arp($data, $id);
+        return new self(
+            $id,
+            $name,
+            $version,
+            $directory,
+            $entrypoint,
+            $dependencies,
+            $arp['dictionaries'],
+            $arp['cds'],
+        );
     }
 
     /**
      * @param array<mixed> $data
-     * @return list<string>
+     * @return array{
+     *     dictionaries: list<string>,
+     *     cds: array{physical: list<string>, logical: list<string>, projections: list<string>}
+     * }
      */
-    private static function dictionaries(array $data, string $id): array
+    private static function arp(array $data, string $id): array
     {
+        $result = [
+            'dictionaries' => [],
+            'cds' => ['physical' => [], 'logical' => [], 'projections' => []],
+        ];
         if (!array_key_exists('arp', $data)) {
-            return [];
+            return $result;
         }
         $arp = $data['arp'];
         if (!is_array($arp) || ($arp !== [] && array_is_list($arp))) {
             throw new InvalidArgumentException("Invalid arp configuration for '{$id}'");
         }
         foreach (array_keys($arp) as $key) {
-            if (!in_array($key, ['dictionaries'], true)) {
+            if (!in_array($key, ['dictionaries', 'cds'], true)) {
                 throw new InvalidArgumentException("Unknown arp configuration property: {$key}");
             }
         }
-        $dictionaries = $arp['dictionaries'] ?? [];
-        if (!is_array($dictionaries) || !array_is_list($dictionaries)) {
-            throw new InvalidArgumentException("Invalid dictionaries for '{$id}'");
+        $result['dictionaries'] = self::sourcePaths(
+            $arp['dictionaries'] ?? [],
+            $id,
+            'dictionaries',
+            'dictionary',
+        );
+        if (!array_key_exists('cds', $arp)) {
+            return $result;
+        }
+        $cds = $arp['cds'];
+        if (!is_array($cds) || ($cds !== [] && array_is_list($cds))) {
+            throw new InvalidArgumentException("Invalid cds configuration for '{$id}'");
+        }
+        foreach (array_keys($cds) as $key) {
+            if (!in_array($key, ['physical', 'logical', 'projections'], true)) {
+                throw new InvalidArgumentException("Unknown cds configuration property: {$key}");
+            }
+        }
+        foreach (['physical', 'logical', 'projections'] as $kind) {
+            $result['cds'][$kind] = self::sourcePaths(
+                $cds[$kind] ?? [],
+                $id,
+                'cds ' . $kind,
+                'cds ' . $kind,
+            );
+        }
+        return $result;
+    }
+
+    /**
+     * @param mixed $value
+     * @return list<string>
+     */
+    private static function sourcePaths(mixed $value, string $id, string $plural, string $singular): array
+    {
+        if (!is_array($value) || !array_is_list($value)) {
+            throw new InvalidArgumentException("Invalid {$plural} for '{$id}'");
         }
         $result = [];
-        foreach ($dictionaries as $path) {
+        foreach ($value as $path) {
             if (!is_string($path)) {
-                throw new InvalidArgumentException("Invalid dictionary path for '{$id}'");
+                throw new InvalidArgumentException("Invalid {$singular} path for '{$id}'");
             }
-            self::assertSafeDictionaryPath($path, $id);
+            self::assertSafeSourcePath($path, $id, $singular);
             if (in_array($path, $result, true)) {
-                throw new InvalidArgumentException("Duplicate dictionary path for '{$id}': {$path}");
+                throw new InvalidArgumentException("Duplicate {$singular} path for '{$id}': {$path}");
             }
             $result[] = $path;
         }
         return $result;
     }
 
-    private static function assertSafeDictionaryPath(string $path, string $id): void
+    private static function assertSafeSourcePath(string $path, string $id, string $label): void
     {
         if ($path === '' || strlen($path) > 255 || !preg_match('~^[A-Za-z0-9._/-]+$~D', $path)) {
-            throw new InvalidArgumentException("Unsafe dictionary path for '{$id}'");
+            throw new InvalidArgumentException("Unsafe {$label} path for '{$id}'");
         }
         if ($path[0] === '/') {
-            throw new InvalidArgumentException("Unsafe dictionary path for '{$id}'");
+            throw new InvalidArgumentException("Unsafe {$label} path for '{$id}'");
         }
         foreach (explode('/', $path) as $segment) {
             if ($segment === '' || $segment === '.' || $segment === '..') {
-                throw new InvalidArgumentException("Unsafe dictionary path for '{$id}'");
+                throw new InvalidArgumentException("Unsafe {$label} path for '{$id}'");
             }
         }
     }
