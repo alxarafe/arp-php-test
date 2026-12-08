@@ -22,23 +22,38 @@ final class ModuleFixture
         }
     }
 
-    /** @param list<string> $dependencies */
+    /**
+     * @param list<string> $dependencies
+     * @param list<string>|null $dictionaries
+     */
     public static function manifest(
         string $id,
         array $dependencies = [],
         string $version = '1.0.0',
         string $entrypoint = 'bootstrap.php',
+        ?array $dictionaries = null,
     ): string {
         $manifest = "id: {$id}\n"
             . "name: Fixture {$id}\n"
             . "version: {$version}\n"
             . "entrypoint: {$entrypoint}\n";
         if ($dependencies === []) {
-            return $manifest . "dependencies: []\n";
+            $manifest .= "dependencies: []\n";
+        } else {
+            $manifest .= "dependencies:\n";
+            foreach ($dependencies as $dependency) {
+                $manifest .= "  - {$dependency}\n";
+            }
         }
-        $manifest .= "dependencies:\n";
-        foreach ($dependencies as $dependency) {
-            $manifest .= "  - {$dependency}\n";
+        if ($dictionaries !== null) {
+            if ($dictionaries === []) {
+                $manifest .= "arp:\n  dictionaries: []\n";
+            } else {
+                $manifest .= "arp:\n  dictionaries:\n";
+                foreach ($dictionaries as $dictionary) {
+                    $manifest .= "    - {$dictionary}\n";
+                }
+            }
         }
         return $manifest;
     }

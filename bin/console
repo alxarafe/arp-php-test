@@ -10,7 +10,7 @@ use ArpPhpTest\Application;
 $command = $argv[1] ?? 'help';
 if ($command === 'help') {
     echo "Commands: app:init, modules:list, modules:install ID, modules:enable ID, "
-        . "modules:disable ID, modules:diagnose\n";
+        . "modules:disable ID, modules:diagnose, modules:catalog\n";
     exit(0);
 }
 try {
@@ -41,6 +41,15 @@ try {
                 'capabilities' => $manager->boot(),
             ];
             echo json_encode($diagnose, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n";
+            break;
+        case 'modules:catalog':
+            $effective = $manager->effectiveCatalog();
+            $catalog = [
+                'valid' => $effective->isValid(),
+                'issues' => $effective->issues,
+                'ids' => $effective->catalog === null ? [] : $effective->catalog->ids(),
+            ];
+            echo json_encode($catalog, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n";
             break;
         default:
             throw new InvalidArgumentException("Unknown command: {$command}");

@@ -1,0 +1,8 @@
+apiVersion: arp.dictionary/v1
+elements:
+  - id: catalog.product.sku
+    type: STRING
+    constraints:
+      minimumLength: 10
+      maximumLength: 10
+      pattern: '^[A-Z0-9-]{10}$'

@@ -3,3 +3,6 @@ name: Product Catalog
 version: 0.1.0
 entrypoint: bootstrap.php
 dependencies: []
+arp:
+  dictionaries:
+    - dictionaries/product.yaml
