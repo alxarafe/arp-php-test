@@ -1,0 +1,20 @@
+apiVersion: arp.physical/v1
+id: catalog.products
+kind: table
+source:
+  provider: arp-php-test
+  dialect: mariadb
+  name: catalog_products
+columns:
+  - name: sku
+    nativeType: 'CHAR(10)'
+    scalarType: STRING
+    nullable: false
+    ordinal: 1
+  - name: name
+    nativeType: 'VARCHAR(150)'
+    scalarType: STRING
+    nullable: false
+    ordinal: 2
+primaryKey:
+  - sku

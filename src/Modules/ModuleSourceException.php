@@ -6,7 +6,7 @@ namespace ArpPhpTest\Modules;
 
 use RuntimeException;
 
-final class ModuleDictionaryException extends RuntimeException
+final class ModuleSourceException extends RuntimeException
 {
     public function __construct(
         public readonly string $issueCode,

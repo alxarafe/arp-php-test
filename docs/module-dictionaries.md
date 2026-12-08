@@ -91,3 +91,6 @@ cuando el módulo está instalado y activo.
   de sus propios directorios.
 - Las reglas de estructura, tipos y duplicados son las de ARP-PHP; esta
   aplicación no duplica su parser ni sus validaciones.
+
+Los metadatos CDS declarados por módulos se resuelven con el mismo catálogo de
+diccionarios validado; consulta [module-cds.md](module-cds.md).

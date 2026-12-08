@@ -25,6 +25,7 @@ final class ModuleFixture
     /**
      * @param list<string> $dependencies
      * @param list<string>|null $dictionaries
+     * @param array{physical?: list<string>, logical?: list<string>, projections?: list<string>}|null $cds
      */
     public static function manifest(
         string $id,
@@ -32,6 +33,7 @@ final class ModuleFixture
         string $version = '1.0.0',
         string $entrypoint = 'bootstrap.php',
         ?array $dictionaries = null,
+        ?array $cds = null,
     ): string {
         $manifest = "id: {$id}\n"
             . "name: Fixture {$id}\n"
@@ -45,15 +47,33 @@ final class ModuleFixture
                 $manifest .= "  - {$dependency}\n";
             }
         }
+        $arp = [];
         if ($dictionaries !== null) {
             if ($dictionaries === []) {
-                $manifest .= "arp:\n  dictionaries: []\n";
+                $arp[] = "  dictionaries: []";
             } else {
-                $manifest .= "arp:\n  dictionaries:\n";
+                $arp[] = "  dictionaries:";
                 foreach ($dictionaries as $dictionary) {
-                    $manifest .= "    - {$dictionary}\n";
+                    $arp[] = "    - {$dictionary}";
                 }
             }
+        }
+        if ($cds !== null) {
+            $arp[] = "  cds:";
+            foreach (['physical', 'logical', 'projections'] as $kind) {
+                $paths = $cds[$kind] ?? [];
+                if ($paths === []) {
+                    $arp[] = "    {$kind}: []";
+                    continue;
+                }
+                $arp[] = "    {$kind}:";
+                foreach ($paths as $path) {
+                    $arp[] = "      - {$path}";
+                }
+            }
+        }
+        if ($arp !== []) {
+            $manifest .= "arp:\n" . implode("\n", $arp) . "\n";
         }
         return $manifest;
     }
