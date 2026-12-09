@@ -53,6 +53,7 @@ final class ModuleManifestTest extends TestCase
         ], $this->dir);
         self::assertSame([], $module->dictionaries);
         self::assertSame(['physical' => [], 'logical' => [], 'projections' => []], $module->cds);
+        self::assertSame([], $module->observations);
     }
 
     public function testManifestAcceptsDictionaryDeclarations(): void
@@ -83,6 +84,28 @@ final class ModuleManifestTest extends TestCase
             'logical' => ['cds/logical.yaml'],
             'projections' => ['cds/projection.yaml'],
         ], $module->cds);
+    }
+
+    public function testManifestAcceptsObservationDeclarations(): void
+    {
+        $module = ModuleManifest::fromArray([
+            'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+            'entrypoint' => 'bootstrap.php',
+            'arp' => [
+                'cds' => [
+                    'logical' => ['cds/logical.yaml'],
+                    'projections' => ['cds/projection.yaml'],
+                    'observations' => [
+                        ['physical' => 'catalog.products', 'table' => 'catalog_products'],
+                        ['physical' => 'catalog.stock', 'table' => 'catalog_stock'],
+                    ],
+                ],
+            ],
+        ], $this->dir);
+        self::assertSame([
+            ['physical' => 'catalog.products', 'table' => 'catalog_products'],
+            ['physical' => 'catalog.stock', 'table' => 'catalog_stock'],
+        ], $module->observations);
     }
 
     public function testManifestAcceptsEmptyArpConfiguration(): void
@@ -267,6 +290,90 @@ final class ModuleManifestTest extends TestCase
                 'arp' => ['cds' => ['physical' => ['cds/physical.yaml', 'cds/physical.yaml']]],
             ],
             'Duplicate cds physical path',
+        ];
+        yield 'observations must be a list' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['cds' => ['observations' => ['physical' => 'catalog.products']]],
+            ],
+            'Invalid cds observations',
+        ];
+        yield 'observation must be a map' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['cds' => ['observations' => ['catalog.products']]],
+            ],
+            'Invalid cds observation for',
+        ];
+        yield 'unknown observation property' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['cds' => ['observations' => [
+                    ['physical' => 'catalog.products', 'table' => 'catalog_products', 'schema' => 'other'],
+                ]]],
+            ],
+            'Unknown cds observation property: schema',
+        ];
+        yield 'missing observation physical id' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['cds' => ['observations' => [['table' => 'catalog_products']]]],
+            ],
+            'Invalid cds observation physical id',
+        ];
+        yield 'invalid observation physical id' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['cds' => ['observations' => [
+                    ['physical' => 'products', 'table' => 'catalog_products'],
+                ]]],
+            ],
+            'Invalid cds observation physical id',
+        ];
+        yield 'missing observation table' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['cds' => ['observations' => [['physical' => 'catalog.products']]]],
+            ],
+            'Invalid cds observation table',
+        ];
+        yield 'unsafe observation table' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['cds' => ['observations' => [
+                    ['physical' => 'catalog.products', 'table' => 'catalog.products'],
+                ]]],
+            ],
+            'Invalid cds observation table',
+        ];
+        yield 'duplicate observation physical id' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['cds' => ['observations' => [
+                    ['physical' => 'catalog.products', 'table' => 'catalog_products'],
+                    ['physical' => 'catalog.products', 'table' => 'catalog_stock'],
+                ]]],
+            ],
+            'Duplicate cds observation physical id',
+        ];
+        yield 'duplicate observation table' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['cds' => ['observations' => [
+                    ['physical' => 'catalog.products', 'table' => 'catalog_products'],
+                    ['physical' => 'catalog.stock', 'table' => 'catalog_products'],
+                ]]],
+            ],
+            'Duplicate cds observation table',
         ];
     }
 

@@ -1,0 +1,107 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ArpPhpTest\Modules;
+
+use Alxarafe\Arp\Cds\Physical\MariaDbObservationProvider;
+use Alxarafe\Arp\Cds\Physical\PhysicalCatalog;
+use Alxarafe\Arp\Dictionary\Cds\ReadResolver;
+use ArpPhpTest\Infrastructure\DatabaseConfiguration;
+use PDO;
+
+final class ModuleObservedCdsCatalog
+{
+    public function __construct(
+        private readonly DatabaseConfiguration $database,
+        private readonly ModuleDictionaryCatalog $dictionaries = new ModuleDictionaryCatalog(),
+        private readonly ModuleSourceReader $reader = new ModuleSourceReader(),
+    ) {
+    }
+
+    /** @param iterable<ModuleManifest> $modules */
+    public function build(iterable $modules): EffectiveCds
+    {
+        $manifests = [];
+        foreach ($modules as $module) {
+            $manifests[] = $module;
+        }
+        $dictionary = $this->dictionaries->build($manifests);
+        if ($dictionary->catalog === null) {
+            return new EffectiveCds(null, $dictionary->issues);
+        }
+        $resolver = new ReadResolver();
+        /** @var array{logical: array<string, object>, projections: array<string, object>} $sources */
+        $sources = ['logical' => [], 'projections' => []];
+        foreach ($manifests as $module) {
+            foreach (['logical', 'projections'] as $kind) {
+                foreach ($module->cds[$kind] as $relativePath) {
+                    $sourceId = 'module:' . $module->id . ':' . $kind . ':' . $relativePath;
+                    try {
+                        $source = $this->reader->read($module, $relativePath, $sourceId, 'MODULE_CDS');
+                    } catch (ModuleSourceException $exception) {
+                        return new EffectiveCds(null, [$exception->issue()]);
+                    }
+                    $parsed = $resolver->parse($source);
+                    if (!$parsed['valid']) {
+                        return new EffectiveCds(null, self::issues($parsed['issues']));
+                    }
+                    if (!isset($parsed['document']) || !$parsed['document'] instanceof \stdClass) {
+                        return new EffectiveCds(null, [[
+                            'family' => 'definition-invalid',
+                            'code' => 'CDS_READ_SOURCE_INVALID',
+                            'at' => ReadResolver::pointer('sources', $sourceId),
+                        ]]);
+                    }
+                    $sources[$kind][$sourceId] = $parsed['document'];
+                }
+            }
+        }
+        $providers = [];
+        foreach ($manifests as $module) {
+            foreach ($module->observations as $observation) {
+                $handle = 'module:' . $module->id . ':observation:' . $observation['physical'];
+                $providers[$handle] = new MariaDbObservationProvider(
+                    fn (): PDO => $this->database->connect(),
+                    'module:' . $module->id . ':' . $observation['physical'],
+                    $observation['physical'],
+                    $this->database->database(),
+                    $observation['table'],
+                );
+            }
+        }
+        if (count($providers) > 256) {
+            return new EffectiveCds(null, [[
+                'code' => 'MODULE_OBSERVATION_LIMIT',
+                'providerId' => 'module',
+                'sourceId' => 'observations',
+                'path' => '',
+            ]]);
+        }
+        $definitions = (object) [
+            'physical' => new \stdClass(),
+            'logical' => (object) $sources['logical'],
+            'projections' => (object) $sources['projections'],
+        ];
+        $catalog = new PhysicalCatalog($dictionary->catalog, $definitions, $providers);
+        return new EffectiveCds($catalog->resolve(), []);
+    }
+
+    /**
+     * @param mixed $issues
+     * @return list<array<mixed, mixed>>
+     */
+    private static function issues(mixed $issues): array
+    {
+        $result = [];
+        if (!is_array($issues)) {
+            return $result;
+        }
+        foreach ($issues as $issue) {
+            if (is_array($issue)) {
+                $result[] = $issue;
+            }
+        }
+        return $result;
+    }
+}

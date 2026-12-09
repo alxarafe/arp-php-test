@@ -13,7 +13,7 @@ final class Application
     {
         $root = dirname(__DIR__);
         $directory = getenv('MODULES_DIR') ?: $root . '/modules';
-        $manager = new ModuleManager(Database::connect($database), $directory);
+        $manager = new ModuleManager(Database::connect($database), $directory, Database::configuration($database));
         $manager->initialize();
         return $manager;
     }

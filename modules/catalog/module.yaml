@@ -13,3 +13,6 @@ arp:
       - cds/logical.yaml
     projections:
       - cds/projection.yaml
+    observations:
+      - physical: catalog.products
+        table: catalog_products

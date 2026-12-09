@@ -26,6 +26,7 @@ final class ModuleFixture
      * @param list<string> $dependencies
      * @param list<string>|null $dictionaries
      * @param array{physical?: list<string>, logical?: list<string>, projections?: list<string>}|null $cds
+     * @param list<array{physical: string, table: string}>|null $observations
      */
     public static function manifest(
         string $id,
@@ -34,6 +35,7 @@ final class ModuleFixture
         string $entrypoint = 'bootstrap.php',
         ?array $dictionaries = null,
         ?array $cds = null,
+        ?array $observations = null,
     ): string {
         $manifest = "id: {$id}\n"
             . "name: Fixture {$id}\n"
@@ -58,7 +60,7 @@ final class ModuleFixture
                 }
             }
         }
-        if ($cds !== null) {
+        if ($cds !== null || $observations !== null) {
             $arp[] = "  cds:";
             foreach (['physical', 'logical', 'projections'] as $kind) {
                 $paths = $cds[$kind] ?? [];
@@ -69,6 +71,15 @@ final class ModuleFixture
                 $arp[] = "    {$kind}:";
                 foreach ($paths as $path) {
                     $arp[] = "      - {$path}";
+                }
+            }
+            if ($observations === null) {
+                $arp[] = "    observations: []";
+            } else {
+                $arp[] = "    observations:";
+                foreach ($observations as $observation) {
+                    $arp[] = "      - physical: {$observation['physical']}";
+                    $arp[] = "        table: {$observation['table']}";
                 }
             }
         }
