@@ -97,10 +97,16 @@ El módulo `catalog` declara:
 Cuando el módulo está instalado y activo, `modules:cds` resuelve la referencia
 diccionario → modelo lógico → proyección.
 
+El mismo módulo puede declarar `arp.cds.observations` para construir los
+metadatos físicos desde MariaDB. Ese modo es independiente, se ejecuta con
+`modules:cds:observed` y nunca usa los snapshots estáticos como respaldo;
+consulta [module-cds-observed.md](module-cds-observed.md).
+
 ## Límites
 
-- Las definiciones físicas son snapshots declarados por el desarrollador; no
-  son evidencia de observación real de la base de datos.
+- Las definiciones físicas de este modo son snapshots declarados por el
+  desarrollador; no son evidencia de observación real de la base de datos. La
+  observación real se documenta en [module-cds-observed.md](module-cds-observed.md).
 - No se ejecuta LIST/GET, CRUD, API HTTP, autenticación ni frontend.
 - Solo cuentan módulos instalados y activos; activar o desactivar reconstruye el
   resultado sin fuentes residuales.

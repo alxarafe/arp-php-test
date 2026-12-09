@@ -27,6 +27,7 @@ docker compose exec app php bin/console modules:enable catalog
 docker compose exec app php bin/console modules:diagnose
 docker compose exec app php bin/console modules:catalog
 docker compose exec app php bin/console modules:cds
+docker compose exec app php bin/console modules:cds:observed
 ./bin/check
 ```
 
@@ -109,6 +110,16 @@ no CDS work is attempted; otherwise the original `ReadResult` is kept and no
 partial metadata is exposed. `bin/console modules:cds` prints the effective
 result. See [docs/module-cds.md](docs/module-cds.md) for declaration, resolution
 and limits.
+
+A module may also declare explicit `arp.cds.observations` entries that map a
+physical descriptor ID to a real MariaDB table. `ModuleManager::observedCds()`
+builds that metadata with `MariaDbObservationProvider` and `PhysicalCatalog`,
+using a fresh non-persistent PDO connection per observation from application
+configuration. It reads only installed and enabled module declarations,
+re-parses logical definitions and projections with `ReadResolver::parse()`, and
+never falls back to the static physical snapshots. `bin/console modules:cds:observed`
+prints the observed result. See [docs/module-cds-observed.md](docs/module-cds-observed.md)
+for the mechanism, validation rules and limits.
 
 ## Architecture rules (Deptrac)
 
@@ -199,5 +210,5 @@ Validated with PHP 8.6.0 and MariaDB 12.3.3: Docker build and startup, Composer
 installation and platform requirements, HTTP `/health`, catalog discovery,
 installation, enable/disable, diagnosis, and enabled-state persistence after
 restarting both services. `bin/check` passed PHPStan at `max` level, PSR-12
-without violations, 5 unit tests (13 assertions) and 1 integration test
-(7 assertions). Run it again after subsequent changes.
+without violations, 83 unit tests (284 assertions) and 22 integration tests
+(294 assertions). Run it again after subsequent changes.

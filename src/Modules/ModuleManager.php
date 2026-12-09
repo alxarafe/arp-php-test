@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace ArpPhpTest\Modules;
 
+use ArpPhpTest\Infrastructure\Database;
+use ArpPhpTest\Infrastructure\DatabaseConfiguration;
 use DomainException;
 use PDO;
 
@@ -12,11 +14,16 @@ final class ModuleManager
     /** @var array<string, ModuleManifest> */
     private readonly array $discovered;
     private readonly ModuleStateStore $store;
+    private readonly DatabaseConfiguration $observationDatabase;
 
-    public function __construct(private readonly PDO $db, string $modulesDirectory)
-    {
+    public function __construct(
+        private readonly PDO $db,
+        string $modulesDirectory,
+        ?DatabaseConfiguration $observationDatabase = null,
+    ) {
         $this->discovered = (new ModuleDiscovery($modulesDirectory))->discover();
         $this->store = new ModuleStateStore($db);
+        $this->observationDatabase = $observationDatabase ?? Database::configuration();
     }
 
     public function initialize(): void
@@ -199,6 +206,15 @@ final class ModuleManager
             $modules[] = $this->module($id);
         }
         return (new ModuleCdsCatalog())->build($modules);
+    }
+
+    public function observedCds(): EffectiveCds
+    {
+        $modules = [];
+        foreach ($this->loadOrder() as $id) {
+            $modules[] = $this->module($id);
+        }
+        return (new ModuleObservedCdsCatalog($this->observationDatabase))->build($modules);
     }
 
     private function module(string $id): ModuleManifest

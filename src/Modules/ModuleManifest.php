@@ -12,6 +12,7 @@ final readonly class ModuleManifest
      * @param list<string> $dependencies
      * @param list<string> $dictionaries
      * @param array{physical: list<string>, logical: list<string>, projections: list<string>} $cds
+     * @param list<array{physical: string, table: string}> $observations
      */
     public function __construct(
         public string $id,
@@ -22,6 +23,7 @@ final readonly class ModuleManifest
         public array $dependencies,
         public array $dictionaries,
         public array $cds,
+        public array $observations,
     ) {
     }
 
@@ -78,6 +80,7 @@ final readonly class ModuleManifest
             $dependencies,
             $arp['dictionaries'],
             $arp['cds'],
+            $arp['observations'],
         );
     }
 
@@ -85,7 +88,8 @@ final readonly class ModuleManifest
      * @param array<mixed> $data
      * @return array{
      *     dictionaries: list<string>,
-     *     cds: array{physical: list<string>, logical: list<string>, projections: list<string>}
+     *     cds: array{physical: list<string>, logical: list<string>, projections: list<string>},
+     *     observations: list<array{physical: string, table: string}>
      * }
      */
     private static function arp(array $data, string $id): array
@@ -93,6 +97,7 @@ final readonly class ModuleManifest
         $result = [
             'dictionaries' => [],
             'cds' => ['physical' => [], 'logical' => [], 'projections' => []],
+            'observations' => [],
         ];
         if (!array_key_exists('arp', $data)) {
             return $result;
@@ -120,7 +125,7 @@ final readonly class ModuleManifest
             throw new InvalidArgumentException("Invalid cds configuration for '{$id}'");
         }
         foreach (array_keys($cds) as $key) {
-            if (!in_array($key, ['physical', 'logical', 'projections'], true)) {
+            if (!in_array($key, ['physical', 'logical', 'projections', 'observations'], true)) {
                 throw new InvalidArgumentException("Unknown cds configuration property: {$key}");
             }
         }
@@ -131,6 +136,55 @@ final readonly class ModuleManifest
                 'cds ' . $kind,
                 'cds ' . $kind,
             );
+        }
+        $result['observations'] = self::observations($cds['observations'] ?? [], $id);
+        return $result;
+    }
+
+    /**
+     * @param mixed $value
+     * @return list<array{physical: string, table: string}>
+     */
+    private static function observations(mixed $value, string $id): array
+    {
+        if (!is_array($value) || !array_is_list($value)) {
+            throw new InvalidArgumentException("Invalid cds observations for '{$id}'");
+        }
+        $result = [];
+        $physicalIds = [];
+        $tables = [];
+        foreach ($value as $observation) {
+            if (!is_array($observation) || ($observation !== [] && array_is_list($observation))) {
+                throw new InvalidArgumentException("Invalid cds observation for '{$id}'");
+            }
+            foreach (array_keys($observation) as $key) {
+                if (!in_array($key, ['physical', 'table'], true)) {
+                    throw new InvalidArgumentException("Unknown cds observation property: {$key}");
+                }
+            }
+            $physical = $observation['physical'] ?? null;
+            $table = $observation['table'] ?? null;
+            if (!is_string($physical)) {
+                throw new InvalidArgumentException("Invalid cds observation physical id for '{$id}'");
+            }
+            if (
+                strlen($physical) > 128
+                || preg_match('/^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)+$/D', $physical) !== 1
+            ) {
+                throw new InvalidArgumentException("Invalid cds observation physical id for '{$id}'");
+            }
+            if (!is_string($table) || preg_match('/^[A-Za-z_][A-Za-z0-9_]{0,63}$/D', $table) !== 1) {
+                throw new InvalidArgumentException("Invalid cds observation table for '{$id}'");
+            }
+            if (in_array($physical, $physicalIds, true)) {
+                throw new InvalidArgumentException("Duplicate cds observation physical id for '{$id}': {$physical}");
+            }
+            if (in_array($table, $tables, true)) {
+                throw new InvalidArgumentException("Duplicate cds observation table for '{$id}': {$table}");
+            }
+            $physicalIds[] = $physical;
+            $tables[] = $table;
+            $result[] = ['physical' => $physical, 'table' => $table];
         }
         return $result;
     }

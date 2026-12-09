@@ -10,7 +10,8 @@ use ArpPhpTest\Application;
 $command = $argv[1] ?? 'help';
 if ($command === 'help') {
     echo "Commands: app:init, modules:list, modules:install ID, modules:enable ID, "
-        . "modules:disable ID, modules:diagnose, modules:catalog, modules:cds\n";
+        . "modules:disable ID, modules:diagnose, modules:catalog, modules:cds, "
+        . "modules:cds:observed\n";
     exit(0);
 }
 try {
@@ -53,6 +54,13 @@ try {
             break;
         case 'modules:cds':
             $effective = $manager->effectiveCds();
+            echo json_encode(
+                $effective->projection(),
+                JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR,
+            ) . "\n";
+            break;
+        case 'modules:cds:observed':
+            $effective = $manager->observedCds();
             echo json_encode(
                 $effective->projection(),
                 JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR,
