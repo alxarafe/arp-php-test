@@ -1,0 +1,39 @@
+apiVersion: arp.physical/v1
+id: demo.items
+kind: table
+source:
+  provider: arp-php-test
+  dialect: mariadb
+  name: demo_items
+columns:
+  - name: id
+    nativeType: 'BIGINT'
+    scalarType: INTEGER
+    nullable: false
+    ordinal: 1
+    integerRange:
+      minimum: '-9223372036854775808'
+      maximum: '9223372036854775807'
+  - name: code
+    nativeType: 'VARCHAR(12)'
+    scalarType: STRING
+    nullable: false
+    ordinal: 2
+    characterLength:
+      value: 12
+      unit: CHARACTERS
+  - name: rating
+    nativeType: 'TINYINT'
+    scalarType: INTEGER
+    nullable: false
+    ordinal: 3
+    integerRange:
+      minimum: '-128'
+      maximum: '127'
+primaryKey:
+  - id
+indexes:
+  - name: PRIMARY
+    columns:
+      - id
+    unique: true

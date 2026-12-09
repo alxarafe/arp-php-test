@@ -258,8 +258,8 @@ final class ModuleCdsCatalogTest extends TestCase
 
         self::assertTrue($effective->isValid(), (string) json_encode($effective->issues));
         $projection = self::projection($effective);
-        self::assertSame(['catalog.product'], self::modelIds($projection));
-        self::assertSame(['catalog.product.view'], self::projectionIds($projection));
+        self::assertSame(['catalog.product', 'demo.items'], self::modelIds($projection));
+        self::assertSame(['catalog.product.view', 'demo.items.public'], self::projectionIds($projection));
         self::assertIsArray($projection->models);
         $model = $projection->models[0];
         self::assertInstanceOf(\stdClass::class, $model);

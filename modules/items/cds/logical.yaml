@@ -1,0 +1,13 @@
+apiVersion: arp.logical/v1
+id: demo.items
+physical: demo.items
+fields:
+  id:
+    dictionary: demo.items.id
+    label: ID
+  code:
+    dictionary: demo.items.code
+    label: Code
+  rating:
+    dictionary: demo.items.rating
+    label: Rating

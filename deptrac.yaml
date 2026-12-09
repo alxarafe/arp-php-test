@@ -12,6 +12,10 @@ deptrac:
       collectors:
         - type: directory
           value: modules/catalog
+    - name: ModuleItems
+      collectors:
+        - type: directory
+          value: modules/items
     - name: Tests
       collectors:
         - type: directory
@@ -39,8 +43,12 @@ deptrac:
     ModuleCatalog:
       - Core
       - ArpPublic
+    ModuleItems:
+      - Core
+      - ArpPublic
     Tests:
       - Core
       - ModuleCatalog
+      - ModuleItems
       - ArpPublic
       - PhpUnit

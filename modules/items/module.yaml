@@ -1,0 +1,31 @@
+id: items
+name: Demo Items
+version: 0.1.0
+entrypoint: bootstrap.php
+dependencies: []
+arp:
+  dictionaries:
+    - dictionaries/items.yaml
+  cds:
+    physical:
+      - cds/physical.yaml
+    logical:
+      - cds/logical.yaml
+    projections:
+      - cds/projection.yaml
+    observations:
+      - physical: demo.items
+        table: demo_items
+  read:
+    targets:
+      - id: demo.items
+        projection: demo.items.public
+        fields:
+          - id
+          - code
+          - rating
+        operations:
+          - LIST
+          - GET
+        defaultLimit: 2
+        maxLimit: 10
