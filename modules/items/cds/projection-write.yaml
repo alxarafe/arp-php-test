@@ -1,0 +1,11 @@
+apiVersion: arp.projection/v1
+id: demo.items.write
+source:
+  entity: demo.items
+fields:
+  - id
+  - code
+  - rating
+operations:
+  - CREATE
+  - UPDATE

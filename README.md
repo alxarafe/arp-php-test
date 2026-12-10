@@ -31,6 +31,7 @@ docker compose exec app php bin/console modules:cds:observed
 docker compose exec app php bin/console modules:install items
 docker compose exec app php bin/console modules:enable items
 docker compose exec app php bin/console modules:read '{"target":"demo.items","operation":"LIST","inputs":{"limit":2}}'
+docker compose exec app php bin/console modules:write '{"target":"demo.items","operation":"CREATE","inputs":{"values":{"id":"9007199254740995","code":"IT-NEW-01","rating":"4"}}}'
 ./bin/check
 ```
 
@@ -57,9 +58,10 @@ docker compose run --rm app composer update alxarafe/arp-php --with-dependencies
 
 Verify the `source.reference` for `alxarafe/arp-php` in `composer.lock`, then
 commit both `composer.json` and `composer.lock`. The application consumes only
-the public dictionary and CDS APIs (`CatalogBuilder`, `Source`, `Catalog`,
-`ReadResolver`, `ReadResult`); do not copy ARP internals or add local absolute
-path repositories. The test fixture builds a small dictionary and validates both
+the public dictionary, CDS and CRUD APIs (`CatalogBuilder`, `Source`, `Catalog`,
+`ReadResolver`, `ReadResult`, `ListGetHost`, `CrudHost`, `MariaDbRecordReader`,
+`MariaDbRecordWriter`); do not copy ARP internals or add local absolute path
+repositories. The test fixture builds a small dictionary and validates both
 accepted and rejected values.
 
 ## Module lifecycle (PHP-TEST-MOD-001 MVP)
@@ -132,6 +134,18 @@ Only installed and enabled modules contribute targets. The bundled `items`
 module provides `demo.items` over `demo_items`, including exact 64-bit keys. See
 [docs/module-read.md](docs/module-read.md) for declaration rules, CLI examples,
 cursor scope and policy limits.
+
+A module may also declare `arp.write.projections` and `arp.write.targets` to
+expose real CREATE/UPDATE writes from its observed MariaDB tables.
+`ModuleManager::writeService()` builds an application-owned `CrudHost` with
+`MariaDbRecordWriter`; `ModuleManager::write()` invokes it and
+`bin/console modules:write JSON` exposes the same request shape. CREATE and
+UPDATE are declarative per target and per operation; DELETE is not supported.
+Write-only projections are excluded from both read catalogs. The bundled `items`
+module provides `demo.items`, where CREATE accepts `id`, `code` and `rating` and
+UPDATE accepts only `rating`, preserving primary-key immutability. See
+[docs/module-write.md](docs/module-write.md) for declaration rules, CLI examples,
+UPDATE conflicts, policy limits and the live module-active gate.
 
 ## Architecture rules (Deptrac)
 
@@ -223,5 +237,5 @@ Validated with PHP 8.6.0 and MariaDB 12.3.3: Docker build and startup, Composer
 installation and platform requirements, HTTP `/health`, catalog discovery,
 installation, enable/disable, diagnosis, and enabled-state persistence after
 restarting both services. `bin/check` passed PHPStan at `max` level, PSR-12
-without violations, 101 unit tests (333 assertions, 1 skipped) and 30
-integration tests (432 assertions). Run it again after subsequent changes.
+without violations, 124 unit tests (400 assertions, 1 skipped) and 41
+integration tests (621 assertions). Run it again after subsequent changes.

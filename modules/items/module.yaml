@@ -29,3 +29,22 @@ arp:
           - GET
         defaultLimit: 2
         maxLimit: 10
+  write:
+    projections:
+      - cds/projection-write.yaml
+    targets:
+      - id: demo.items
+        projection: demo.items.write
+        fields:
+          - id
+          - code
+          - rating
+        operations:
+          CREATE:
+            - id
+            - code
+            - rating
+          UPDATE:
+            - rating
+        defaultLimit: 2
+        maxLimit: 10

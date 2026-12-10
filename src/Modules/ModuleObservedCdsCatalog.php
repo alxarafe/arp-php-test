@@ -38,7 +38,24 @@ final class ModuleObservedCdsCatalog
         if ($compiled['catalog'] !== null) {
             return $compiled['catalog'];
         }
-        $issues = $compiled['issues'];
+        return self::failed($compiled['issues']);
+    }
+
+    /** @param iterable<ModuleManifest> $modules */
+    public function writeCatalog(iterable $modules): ReadCatalog
+    {
+        $compiled = $this->compile($modules, true);
+        if ($compiled['catalog'] !== null) {
+            return $compiled['catalog'];
+        }
+        return self::failed($compiled['issues']);
+    }
+
+    /**
+     * @param list<array<mixed, mixed>> $issues
+     */
+    private static function failed(array $issues): ReadCatalog
+    {
         if ($issues === []) {
             $issues = [[
                 'family' => 'definition-invalid',
@@ -53,7 +70,7 @@ final class ModuleObservedCdsCatalog
      * @param iterable<ModuleManifest> $modules
      * @return array{catalog: ?PhysicalCatalog, issues: list<array<mixed, mixed>>}
      */
-    private function compile(iterable $modules): array
+    private function compile(iterable $modules, bool $write = false): array
     {
         $manifests = [];
         foreach ($modules as $module) {
@@ -63,12 +80,16 @@ final class ModuleObservedCdsCatalog
         if ($dictionary->catalog === null) {
             return ['catalog' => null, 'issues' => $dictionary->issues];
         }
-        $resolver = new ReadResolver();
+        $resolver = new ReadResolver($write);
         /** @var array{logical: array<string, object>, projections: array<string, object>} $sources */
         $sources = ['logical' => [], 'projections' => []];
         foreach ($manifests as $module) {
             foreach (['logical', 'projections'] as $kind) {
-                foreach ($module->cds[$kind] as $relativePath) {
+                $paths = $module->cds[$kind];
+                if ($write && $kind === 'projections') {
+                    $paths = array_values(array_unique(array_merge($paths, $module->writeProjections)));
+                }
+                foreach ($paths as $relativePath) {
                     $sourceId = 'module:' . $module->id . ':' . $kind . ':' . $relativePath;
                     try {
                         $source = $this->reader->read($module, $relativePath, $sourceId, 'MODULE_CDS');
@@ -116,7 +137,7 @@ final class ModuleObservedCdsCatalog
             'logical' => (object) $sources['logical'],
             'projections' => (object) $sources['projections'],
         ];
-        $catalog = new PhysicalCatalog($dictionary->catalog, $definitions, $providers);
+        $catalog = new PhysicalCatalog($dictionary->catalog, $definitions, $providers, $write);
         return ['catalog' => $catalog, 'issues' => []];
     }
 
