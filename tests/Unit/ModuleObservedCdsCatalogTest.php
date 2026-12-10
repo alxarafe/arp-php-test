@@ -150,7 +150,7 @@ final class ModuleObservedCdsCatalogTest extends TestCase
     private function build(): EffectiveCds
     {
         $discovered = (new ModuleDiscovery($this->fixture->directory))->discover();
-        $database = new DatabaseConfiguration('db', 3306, 'arp_php_test_integration', 'arp', 'secret');
+        $database = new DatabaseConfiguration('db', 3306, 'arp-php-test-integration', 'arp', 'secret');
         return (new ModuleObservedCdsCatalog($database))->build($discovered);
     }
 

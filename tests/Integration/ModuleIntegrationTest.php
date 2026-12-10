@@ -13,7 +13,7 @@ final class ModuleIntegrationTest extends TestCase
     public function testInstallEnableDisableAndReenable(): void
     {
         // Dedicated integration DB only. It is never the application DB.
-        $db = Database::connect('arp_php_test_integration');
+        $db = Database::connect(Database::integrationName());
         $db->exec('DROP TABLE IF EXISTS catalog_stock_references');
         $db->exec('DROP TABLE IF EXISTS catalog_products');
         $db->exec('DROP TABLE IF EXISTS app_modules');

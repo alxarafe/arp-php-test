@@ -2,7 +2,7 @@
 
 Alcance: descubrimiento, manifiestos y ciclo de vida (`install`, `enable`,
 `disable`, `loadOrder`, `boot`) sobre PHP 8.6 y la base de datos de integración
-`arp_php_test_integration`.
+`arp-php-test-integration`.
 
 ## Escenarios cubiertos
 
@@ -60,5 +60,5 @@ Alcance: descubrimiento, manifiestos y ciclo de vida (`install`, `enable`,
 
 ```bash
 docker compose exec -T app composer test
-docker compose exec -T -e DB_NAME=arp_php_test_integration app composer test:integration
+docker compose exec -T app composer test:integration
 ```

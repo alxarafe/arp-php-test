@@ -21,6 +21,15 @@ final readonly class ModuleManifest
      *     defaultLimit: int,
      *     maxLimit: int
      * }> $readTargets
+     * @param list<string> $writeProjections
+     * @param list<array{
+     *     id: string,
+     *     projection: string,
+     *     fields: list<string>,
+     *     operations: array<string, list<string>>,
+     *     defaultLimit: int,
+     *     maxLimit: int
+     * }> $writeTargets
      */
     public function __construct(
         public string $id,
@@ -33,6 +42,8 @@ final readonly class ModuleManifest
         public array $cds,
         public array $observations,
         public array $readTargets,
+        public array $writeProjections = [],
+        public array $writeTargets = [],
     ) {
     }
 
@@ -91,6 +102,8 @@ final readonly class ModuleManifest
             $arp['cds'],
             $arp['observations'],
             $arp['readTargets'],
+            $arp['writeProjections'],
+            $arp['writeTargets'],
         );
     }
 
@@ -107,6 +120,15 @@ final readonly class ModuleManifest
      *         operations: list<string>,
      *         defaultLimit: int,
      *         maxLimit: int
+     *     }>,
+     *     writeProjections: list<string>,
+     *     writeTargets: list<array{
+     *         id: string,
+     *         projection: string,
+     *         fields: list<string>,
+     *         operations: array<string, list<string>>,
+     *         defaultLimit: int,
+     *         maxLimit: int
      *     }>
      * }
      */
@@ -117,6 +139,8 @@ final readonly class ModuleManifest
             'cds' => ['physical' => [], 'logical' => [], 'projections' => []],
             'observations' => [],
             'readTargets' => [],
+            'writeProjections' => [],
+            'writeTargets' => [],
         ];
         if (!array_key_exists('arp', $data)) {
             return $result;
@@ -126,7 +150,7 @@ final readonly class ModuleManifest
             throw new InvalidArgumentException("Invalid arp configuration for '{$id}'");
         }
         foreach (array_keys($arp) as $key) {
-            if (!in_array($key, ['dictionaries', 'cds', 'read'], true)) {
+            if (!in_array($key, ['dictionaries', 'cds', 'read', 'write'], true)) {
                 throw new InvalidArgumentException("Unknown arp configuration property: {$key}");
             }
         }
@@ -147,6 +171,24 @@ final readonly class ModuleManifest
                 }
             }
             $result['readTargets'] = self::readTargets($read['targets'] ?? [], $id);
+        }
+        if (array_key_exists('write', $arp)) {
+            $write = $arp['write'];
+            if (!is_array($write) || ($write !== [] && array_is_list($write))) {
+                throw new InvalidArgumentException("Invalid write configuration for '{$id}'");
+            }
+            foreach (array_keys($write) as $key) {
+                if (!in_array($key, ['projections', 'targets'], true)) {
+                    throw new InvalidArgumentException("Unknown write configuration property: {$key}");
+                }
+            }
+            $result['writeProjections'] = self::sourcePaths(
+                $write['projections'] ?? [],
+                $id,
+                'write projections',
+                'write projection',
+            );
+            $result['writeTargets'] = self::writeTargets($write['targets'] ?? [], $id);
         }
         if (!array_key_exists('cds', $arp)) {
             return $result;
@@ -278,6 +320,117 @@ final readonly class ModuleManifest
                 'maxLimit' => $maxLimit,
             ];
         }
+        return $result;
+    }
+
+    /**
+     * @param mixed $value
+     * @return list<array{
+     *     id: string,
+     *     projection: string,
+     *     fields: list<string>,
+     *     operations: array<string, list<string>>,
+     *     defaultLimit: int,
+     *     maxLimit: int
+     * }>
+     */
+    private static function writeTargets(mixed $value, string $id): array
+    {
+        if (!is_array($value) || !array_is_list($value)) {
+            throw new InvalidArgumentException("Invalid write targets for '{$id}'");
+        }
+        $result = [];
+        $ids = [];
+        foreach ($value as $target) {
+            if (!is_array($target) || ($target !== [] && array_is_list($target))) {
+                throw new InvalidArgumentException("Invalid write target for '{$id}'");
+            }
+            foreach (array_keys($target) as $key) {
+                if (!in_array($key, ['id', 'projection', 'fields', 'operations', 'defaultLimit', 'maxLimit'], true)) {
+                    throw new InvalidArgumentException("Unknown write target property: {$key}");
+                }
+            }
+            $targetId = $target['id'] ?? null;
+            if (!is_string($targetId) || !self::identifier($targetId)) {
+                throw new InvalidArgumentException("Invalid write target id for '{$id}'");
+            }
+            if (in_array($targetId, $ids, true)) {
+                throw new InvalidArgumentException("Duplicate write target id for '{$id}': {$targetId}");
+            }
+            $projection = $target['projection'] ?? null;
+            if (!is_string($projection) || !self::identifier($projection)) {
+                throw new InvalidArgumentException("Invalid write target projection for '{$id}'");
+            }
+            $fields = self::writeTargetFields($target['fields'] ?? null, $id);
+            $operations = self::writeTargetOperations($target['operations'] ?? null, $fields, $id);
+            $defaultLimit = $target['defaultLimit'] ?? null;
+            $maxLimit = $target['maxLimit'] ?? null;
+            if (
+                !is_int($defaultLimit) || !is_int($maxLimit)
+                || $defaultLimit < 1 || $defaultLimit > $maxLimit || $maxLimit > 100
+            ) {
+                throw new InvalidArgumentException("Invalid write target limits for '{$id}'");
+            }
+            $ids[] = $targetId;
+            $result[] = [
+                'id' => $targetId,
+                'projection' => $projection,
+                'fields' => $fields,
+                'operations' => $operations,
+                'defaultLimit' => $defaultLimit,
+                'maxLimit' => $maxLimit,
+            ];
+        }
+        return $result;
+    }
+
+    /** @return list<string> */
+    private static function writeTargetFields(mixed $value, string $id): array
+    {
+        if (!is_array($value) || !array_is_list($value) || $value === []) {
+            throw new InvalidArgumentException("Invalid write target fields for '{$id}'");
+        }
+        $result = [];
+        foreach ($value as $field) {
+            if (!is_string($field) || $field === '' || strlen($field) > 255 || in_array($field, $result, true)) {
+                throw new InvalidArgumentException("Invalid write target fields for '{$id}'");
+            }
+            $result[] = $field;
+        }
+        return $result;
+    }
+
+    /**
+     * @param mixed $value
+     * @param list<string> $fields
+     * @return array<string, list<string>>
+     */
+    private static function writeTargetOperations(mixed $value, array $fields, string $id): array
+    {
+        if (!is_array($value) || $value === [] || array_is_list($value)) {
+            throw new InvalidArgumentException("Invalid write target operations for '{$id}'");
+        }
+        $result = [];
+        foreach ($value as $operation => $writable) {
+            if (!is_string($operation) || !in_array($operation, ['CREATE', 'UPDATE'], true)) {
+                throw new InvalidArgumentException("Invalid write target operations for '{$id}'");
+            }
+            if (!is_array($writable) || !array_is_list($writable) || $writable === []) {
+                throw new InvalidArgumentException("Invalid write target operations for '{$id}'");
+            }
+            $result[$operation] = [];
+            foreach ($writable as $field) {
+                if (
+                    !is_string($field) || $field === '' || strlen($field) > 255
+                    || !in_array($field, $fields, true)
+                    || in_array($field, $result[$operation], true)
+                ) {
+                    throw new InvalidArgumentException("Invalid write target operations for '{$id}'");
+                }
+                $result[$operation][] = $field;
+            }
+        }
+        ksort($result, SORT_STRING);
         return $result;
     }
 

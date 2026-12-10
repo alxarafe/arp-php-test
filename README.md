@@ -31,11 +31,24 @@ docker compose exec app php bin/console modules:cds:observed
 docker compose exec app php bin/console modules:install items
 docker compose exec app php bin/console modules:enable items
 docker compose exec app php bin/console modules:read '{"target":"demo.items","operation":"LIST","inputs":{"limit":2}}'
+docker compose exec app php bin/console modules:write '{"target":"demo.items","operation":"CREATE","inputs":{"values":{"id":"9007199254740995","code":"IT-NEW-01","rating":"4"}}}'
 ./bin/check
 ```
 
 To deactivate without dropping tables:
 `docker compose exec app php bin/console modules:disable catalog`.
+
+## Database names and grants
+
+MariaDB treats `_` and `%` in `GRANT` database names as wildcards. The official
+entrypoint escapes `_`, so `information_schema` stores `arp\_php\_test` and
+ARP's literal `TABLE_SCHEMA` check fails; removing the escape makes the grant
+match other databases such as `arpXphpXtest`. The application therefore uses
+wildcard-free names: `arp-php-test` and `arp-php-test-integration`.
+`docker/mariadb/init.sh` rejects `_`/`%` in `DB_NAME` and grants only those
+literal databases. See [docs/database-grants.md](docs/database-grants.md) for
+the evidence, resulting permissions and the migration procedure for existing
+volumes.
 
 ## ARP-PHP dependency
 
@@ -57,9 +70,10 @@ docker compose run --rm app composer update alxarafe/arp-php --with-dependencies
 
 Verify the `source.reference` for `alxarafe/arp-php` in `composer.lock`, then
 commit both `composer.json` and `composer.lock`. The application consumes only
-the public dictionary and CDS APIs (`CatalogBuilder`, `Source`, `Catalog`,
-`ReadResolver`, `ReadResult`); do not copy ARP internals or add local absolute
-path repositories. The test fixture builds a small dictionary and validates both
+the public dictionary, CDS and CRUD APIs (`CatalogBuilder`, `Source`, `Catalog`,
+`ReadResolver`, `ReadResult`, `ListGetHost`, `CrudHost`, `MariaDbRecordReader`,
+`MariaDbRecordWriter`); do not copy ARP internals or add local absolute path
+repositories. The test fixture builds a small dictionary and validates both
 accepted and rejected values.
 
 ## Module lifecycle (PHP-TEST-MOD-001 MVP)
@@ -133,6 +147,18 @@ module provides `demo.items` over `demo_items`, including exact 64-bit keys. See
 [docs/module-read.md](docs/module-read.md) for declaration rules, CLI examples,
 cursor scope and policy limits.
 
+A module may also declare `arp.write.projections` and `arp.write.targets` to
+expose real CREATE/UPDATE writes from its observed MariaDB tables.
+`ModuleManager::writeService()` builds an application-owned `CrudHost` with
+`MariaDbRecordWriter`; `ModuleManager::write()` invokes it and
+`bin/console modules:write JSON` exposes the same request shape. CREATE and
+UPDATE are declarative per target and per operation; DELETE is not supported.
+Write-only projections are excluded from both read catalogs. The bundled `items`
+module provides `demo.items`, where CREATE accepts `id`, `code` and `rating` and
+UPDATE accepts only `rating`, preserving primary-key immutability. See
+[docs/module-write.md](docs/module-write.md) for declaration rules, CLI examples,
+UPDATE conflicts, policy limits and the live module-active gate.
+
 ## Architecture rules (Deptrac)
 
 Deptrac 4.7 enforces the existing class boundaries configured in `deptrac.yaml`.
@@ -173,7 +199,7 @@ namespaces require an explicit layer.
 ## Tests
 
 `composer test` runs unit tests. `composer test:integration` uses **only** the
-dedicated `arp_php_test_integration` database created on fresh MariaDB startup.
+dedicated `arp-php-test-integration` database created on fresh MariaDB startup.
 Integration tests are destructive to that test database and should not run
 concurrently. `./bin/check` invokes static analysis, architecture checks, style
 checks and both test suites in the container.
@@ -195,7 +221,7 @@ It starts the existing Docker Compose stack with PHP 8.6 and MariaDB 12.3, check
 the diff for whitespace errors, validates `composer.json`/`composer.lock`, checks
 the platform requirements, and runs `./bin/check` for static analysis,
 architecture checks, style and both test suites. The integration suite always
-targets the dedicated `arp_php_test_integration` database created by
+targets the dedicated `arp-php-test-integration` database created by
 `docker/mariadb/init.sh`, never the application database.
 
 ## Environment
@@ -223,5 +249,5 @@ Validated with PHP 8.6.0 and MariaDB 12.3.3: Docker build and startup, Composer
 installation and platform requirements, HTTP `/health`, catalog discovery,
 installation, enable/disable, diagnosis, and enabled-state persistence after
 restarting both services. `bin/check` passed PHPStan at `max` level, PSR-12
-without violations, 101 unit tests (333 assertions, 1 skipped) and 30
-integration tests (432 assertions). Run it again after subsequent changes.
+without violations, 127 unit tests (403 assertions, 1 skipped) and 41
+integration tests (621 assertions). Run it again after subsequent changes.

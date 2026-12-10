@@ -11,7 +11,7 @@ $command = $argv[1] ?? 'help';
 if ($command === 'help') {
     echo "Commands: app:init, modules:list, modules:install ID, modules:enable ID, "
         . "modules:disable ID, modules:diagnose, modules:catalog, modules:cds, "
-        . "modules:cds:observed, modules:read JSON\n";
+        . "modules:cds:observed, modules:read JSON, modules:write JSON\n";
     exit(0);
 }
 try {
@@ -72,6 +72,15 @@ try {
             }
             echo json_encode(
                 $manager->read($id),
+                JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR,
+            ) . "\n";
+            break;
+        case 'modules:write':
+            if (!is_string($id) || $id === '') {
+                throw new InvalidArgumentException("Missing write request");
+            }
+            echo json_encode(
+                $manager->write($id),
                 JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR,
             ) . "\n";
             break;

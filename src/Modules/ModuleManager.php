@@ -16,6 +16,7 @@ final class ModuleManager
     private readonly ModuleStateStore $store;
     private readonly DatabaseConfiguration $observationDatabase;
     private ?ModuleReadService $readService = null;
+    private ?ModuleWriteService $writeService = null;
 
     public function __construct(
         private readonly PDO $db,
@@ -57,6 +58,7 @@ final class ModuleManager
     public function install(string $id): void
     {
         $this->readService = null;
+        $this->writeService = null;
         $module = $this->module($id);
         $states = $this->store->installed();
         if (isset($states[$id])) {
@@ -90,6 +92,7 @@ final class ModuleManager
     public function enable(string $id): void
     {
         $this->readService = null;
+        $this->writeService = null;
         $module = $this->module($id);
         $states = $this->store->installed();
         if (!isset($states[$id])) {
@@ -116,6 +119,7 @@ final class ModuleManager
     public function disable(string $id): void
     {
         $this->readService = null;
+        $this->writeService = null;
         $this->module($id);
         $states = $this->store->installed();
         if (!isset($states[$id])) {
@@ -252,6 +256,53 @@ final class ModuleManager
     public function readTargets(): array
     {
         return $this->readService()->targets();
+    }
+
+    public function writeService(): ModuleWriteService
+    {
+        if ($this->writeService === null) {
+            $modules = [];
+            foreach ($this->loadOrder() as $id) {
+                $modules[] = $this->module($id);
+            }
+            $this->writeService = new ModuleWriteService(
+                $modules,
+                $this->observationDatabase,
+                $this->moduleActive(...),
+            );
+        }
+        return $this->writeService;
+    }
+
+    /** @return array<mixed> */
+    public function write(string $request): array
+    {
+        return $this->writeService()->invoke($request);
+    }
+
+    /**
+     * @return list<array{
+     *     id: string,
+     *     module: string,
+     *     projection: string,
+     *     fields: list<string>,
+     *     operations: array<string, list<string>>,
+     *     defaultLimit: int,
+     *     maxLimit: int
+     * }>
+     */
+    public function writeTargets(): array
+    {
+        return $this->writeService()->targets();
+    }
+
+    private function moduleActive(string $id): bool
+    {
+        if (!isset($this->discovered[$id])) {
+            return false;
+        }
+        $states = $this->store->installed();
+        return isset($states[$id]) && $states[$id]['enabled'];
     }
 
     private function module(string $id): ModuleManifest

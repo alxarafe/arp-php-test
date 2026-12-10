@@ -55,6 +55,8 @@ final class ModuleManifestTest extends TestCase
         self::assertSame(['physical' => [], 'logical' => [], 'projections' => []], $module->cds);
         self::assertSame([], $module->observations);
         self::assertSame([], $module->readTargets);
+        self::assertSame([], $module->writeProjections);
+        self::assertSame([], $module->writeTargets);
     }
 
     public function testManifestAcceptsDictionaryDeclarations(): void
@@ -137,6 +139,42 @@ final class ModuleManifestTest extends TestCase
         ]], $module->readTargets);
     }
 
+    public function testManifestAcceptsWriteTargetDeclarations(): void
+    {
+        $module = ModuleManifest::fromArray([
+            'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+            'entrypoint' => 'bootstrap.php',
+            'arp' => [
+                'write' => [
+                    'projections' => ['cds/projection-write.yaml'],
+                    'targets' => [[
+                        'id' => 'demo.items',
+                        'projection' => 'demo.items.write',
+                        'fields' => ['id', 'code', 'rating'],
+                        'operations' => [
+                            'CREATE' => ['id', 'code', 'rating'],
+                            'UPDATE' => ['rating'],
+                        ],
+                        'defaultLimit' => 2,
+                        'maxLimit' => 10,
+                    ]],
+                ],
+            ],
+        ], $this->dir);
+        self::assertSame(['cds/projection-write.yaml'], $module->writeProjections);
+        self::assertSame([[
+            'id' => 'demo.items',
+            'projection' => 'demo.items.write',
+            'fields' => ['id', 'code', 'rating'],
+            'operations' => [
+                'CREATE' => ['id', 'code', 'rating'],
+                'UPDATE' => ['rating'],
+            ],
+            'defaultLimit' => 2,
+            'maxLimit' => 10,
+        ]], $module->writeTargets);
+    }
+
     public function testManifestAcceptsEmptyArpConfiguration(): void
     {
         $module = ModuleManifest::fromArray([
@@ -146,6 +184,8 @@ final class ModuleManifestTest extends TestCase
         self::assertSame([], $module->dictionaries);
         self::assertSame(['physical' => [], 'logical' => [], 'projections' => []], $module->cds);
         self::assertSame([], $module->readTargets);
+        self::assertSame([], $module->writeProjections);
+        self::assertSame([], $module->writeTargets);
     }
 
     /** @return iterable<string, array{array<string, mixed>, string}> */
@@ -552,6 +592,182 @@ final class ModuleManifestTest extends TestCase
                 ]]]],
             ],
             'Invalid read target limits',
+        ];
+        yield 'write must be a map' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['write' => ['projections']],
+            ],
+            'Invalid write configuration',
+        ];
+        yield 'unknown write property' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['write' => ['unknown' => []]],
+            ],
+            'Unknown write configuration property: unknown',
+        ];
+        yield 'write projections must be a list' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['write' => ['projections' => ['a' => 'b']]],
+            ],
+            'Invalid write projections',
+        ];
+        yield 'unsafe write projection path' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['write' => ['projections' => ['../outside.yaml']]],
+            ],
+            'Unsafe write projection path',
+        ];
+        yield 'write targets must be a list' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['write' => ['targets' => ['id' => 'demo.items']]],
+            ],
+            'Invalid write targets',
+        ];
+        yield 'write target must be a map' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['write' => ['targets' => ['demo.items']]],
+            ],
+            'Invalid write target for',
+        ];
+        yield 'unknown write target property' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['write' => ['targets' => [[
+                    'id' => 'demo.items', 'projection' => 'demo.items.write', 'fields' => ['id'],
+                    'operations' => ['CREATE' => ['id']], 'defaultLimit' => 1, 'maxLimit' => 1,
+                    'unknown' => true,
+                ]]]],
+            ],
+            'Unknown write target property: unknown',
+        ];
+        yield 'invalid write target id' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['write' => ['targets' => [[
+                    'id' => 'items', 'projection' => 'demo.items.write', 'fields' => ['id'],
+                    'operations' => ['CREATE' => ['id']], 'defaultLimit' => 1, 'maxLimit' => 1,
+                ]]]],
+            ],
+            'Invalid write target id',
+        ];
+        yield 'duplicate write target id' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['write' => ['targets' => [
+                    [
+                        'id' => 'demo.items', 'projection' => 'demo.items.write', 'fields' => ['id'],
+                        'operations' => ['CREATE' => ['id']], 'defaultLimit' => 1, 'maxLimit' => 1,
+                    ],
+                    [
+                        'id' => 'demo.items', 'projection' => 'demo.items.other', 'fields' => ['id'],
+                        'operations' => ['UPDATE' => ['id']], 'defaultLimit' => 1, 'maxLimit' => 1,
+                    ],
+                ]]],
+            ],
+            'Duplicate write target id',
+        ];
+        yield 'invalid write target projection' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['write' => ['targets' => [[
+                    'id' => 'demo.items', 'projection' => 'public', 'fields' => ['id'],
+                    'operations' => ['CREATE' => ['id']], 'defaultLimit' => 1, 'maxLimit' => 1,
+                ]]]],
+            ],
+            'Invalid write target projection',
+        ];
+        yield 'write target fields must be nonempty' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['write' => ['targets' => [[
+                    'id' => 'demo.items', 'projection' => 'demo.items.write', 'fields' => [],
+                    'operations' => ['CREATE' => ['id']], 'defaultLimit' => 1, 'maxLimit' => 1,
+                ]]]],
+            ],
+            'Invalid write target fields',
+        ];
+        yield 'write target operations must be a nonempty map' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['write' => ['targets' => [[
+                    'id' => 'demo.items', 'projection' => 'demo.items.write', 'fields' => ['id'],
+                    'operations' => [], 'defaultLimit' => 1, 'maxLimit' => 1,
+                ]]]],
+            ],
+            'Invalid write target operations',
+        ];
+        yield 'write target operations reject delete' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['write' => ['targets' => [[
+                    'id' => 'demo.items', 'projection' => 'demo.items.write', 'fields' => ['id'],
+                    'operations' => ['DELETE' => ['id']], 'defaultLimit' => 1, 'maxLimit' => 1,
+                ]]]],
+            ],
+            'Invalid write target operations',
+        ];
+        yield 'write target operations require declared fields' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['write' => ['targets' => [[
+                    'id' => 'demo.items', 'projection' => 'demo.items.write', 'fields' => ['id'],
+                    'operations' => ['CREATE' => ['code']], 'defaultLimit' => 1, 'maxLimit' => 1,
+                ]]]],
+            ],
+            'Invalid write target operations',
+        ];
+        yield 'write target operations require unique fields' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['write' => ['targets' => [[
+                    'id' => 'demo.items', 'projection' => 'demo.items.write', 'fields' => ['id'],
+                    'operations' => ['CREATE' => ['id', 'id']], 'defaultLimit' => 1, 'maxLimit' => 1,
+                ]]]],
+            ],
+            'Invalid write target operations',
+        ];
+        yield 'write target default limit exceeds max' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['write' => ['targets' => [[
+                    'id' => 'demo.items', 'projection' => 'demo.items.write', 'fields' => ['id'],
+                    'operations' => ['CREATE' => ['id']], 'defaultLimit' => 2, 'maxLimit' => 1,
+                ]]]],
+            ],
+            'Invalid write target limits',
+        ];
+        yield 'write target max limit exceeds host cap' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['write' => ['targets' => [[
+                    'id' => 'demo.items', 'projection' => 'demo.items.write', 'fields' => ['id'],
+                    'operations' => ['CREATE' => ['id']], 'defaultLimit' => 1, 'maxLimit' => 101,
+                ]]]],
+            ],
+            'Invalid write target limits',
         ];
     }
 

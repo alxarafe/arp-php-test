@@ -17,7 +17,7 @@ final class ModuleDictionaryIntegrationTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->db = Database::connect('arp_php_test_integration');
+        $this->db = Database::connect(Database::integrationName());
         $this->db->exec('DROP TABLE IF EXISTS app_modules');
         $this->fixture = new ModuleFixture();
     }
