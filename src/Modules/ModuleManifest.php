@@ -13,6 +13,14 @@ final readonly class ModuleManifest
      * @param list<string> $dictionaries
      * @param array{physical: list<string>, logical: list<string>, projections: list<string>} $cds
      * @param list<array{physical: string, table: string}> $observations
+     * @param list<array{
+     *     id: string,
+     *     projection: string,
+     *     fields: list<string>,
+     *     operations: list<string>,
+     *     defaultLimit: int,
+     *     maxLimit: int
+     * }> $readTargets
      */
     public function __construct(
         public string $id,
@@ -24,6 +32,7 @@ final readonly class ModuleManifest
         public array $dictionaries,
         public array $cds,
         public array $observations,
+        public array $readTargets,
     ) {
     }
 
@@ -81,6 +90,7 @@ final readonly class ModuleManifest
             $arp['dictionaries'],
             $arp['cds'],
             $arp['observations'],
+            $arp['readTargets'],
         );
     }
 
@@ -89,7 +99,15 @@ final readonly class ModuleManifest
      * @return array{
      *     dictionaries: list<string>,
      *     cds: array{physical: list<string>, logical: list<string>, projections: list<string>},
-     *     observations: list<array{physical: string, table: string}>
+     *     observations: list<array{physical: string, table: string}>,
+     *     readTargets: list<array{
+     *         id: string,
+     *         projection: string,
+     *         fields: list<string>,
+     *         operations: list<string>,
+     *         defaultLimit: int,
+     *         maxLimit: int
+     *     }>
      * }
      */
     private static function arp(array $data, string $id): array
@@ -98,6 +116,7 @@ final readonly class ModuleManifest
             'dictionaries' => [],
             'cds' => ['physical' => [], 'logical' => [], 'projections' => []],
             'observations' => [],
+            'readTargets' => [],
         ];
         if (!array_key_exists('arp', $data)) {
             return $result;
@@ -107,7 +126,7 @@ final readonly class ModuleManifest
             throw new InvalidArgumentException("Invalid arp configuration for '{$id}'");
         }
         foreach (array_keys($arp) as $key) {
-            if (!in_array($key, ['dictionaries', 'cds'], true)) {
+            if (!in_array($key, ['dictionaries', 'cds', 'read'], true)) {
                 throw new InvalidArgumentException("Unknown arp configuration property: {$key}");
             }
         }
@@ -117,6 +136,18 @@ final readonly class ModuleManifest
             'dictionaries',
             'dictionary',
         );
+        if (array_key_exists('read', $arp)) {
+            $read = $arp['read'];
+            if (!is_array($read) || ($read !== [] && array_is_list($read))) {
+                throw new InvalidArgumentException("Invalid read configuration for '{$id}'");
+            }
+            foreach (array_keys($read) as $key) {
+                if ($key !== 'targets') {
+                    throw new InvalidArgumentException("Unknown read configuration property: {$key}");
+                }
+            }
+            $result['readTargets'] = self::readTargets($read['targets'] ?? [], $id);
+        }
         if (!array_key_exists('cds', $arp)) {
             return $result;
         }
@@ -187,6 +218,108 @@ final readonly class ModuleManifest
             $result[] = ['physical' => $physical, 'table' => $table];
         }
         return $result;
+    }
+
+    /**
+     * @param mixed $value
+     * @return list<array{
+     *     id: string,
+     *     projection: string,
+     *     fields: list<string>,
+     *     operations: list<string>,
+     *     defaultLimit: int,
+     *     maxLimit: int
+     * }>
+     */
+    private static function readTargets(mixed $value, string $id): array
+    {
+        if (!is_array($value) || !array_is_list($value)) {
+            throw new InvalidArgumentException("Invalid read targets for '{$id}'");
+        }
+        $result = [];
+        $ids = [];
+        foreach ($value as $target) {
+            if (!is_array($target) || ($target !== [] && array_is_list($target))) {
+                throw new InvalidArgumentException("Invalid read target for '{$id}'");
+            }
+            foreach (array_keys($target) as $key) {
+                if (!in_array($key, ['id', 'projection', 'fields', 'operations', 'defaultLimit', 'maxLimit'], true)) {
+                    throw new InvalidArgumentException("Unknown read target property: {$key}");
+                }
+            }
+            $targetId = $target['id'] ?? null;
+            if (!is_string($targetId) || !self::identifier($targetId)) {
+                throw new InvalidArgumentException("Invalid read target id for '{$id}'");
+            }
+            if (in_array($targetId, $ids, true)) {
+                throw new InvalidArgumentException("Duplicate read target id for '{$id}': {$targetId}");
+            }
+            $projection = $target['projection'] ?? null;
+            if (!is_string($projection) || !self::identifier($projection)) {
+                throw new InvalidArgumentException("Invalid read target projection for '{$id}'");
+            }
+            $fields = self::readTargetFields($target['fields'] ?? null, $id);
+            $operations = self::readTargetOperations($target['operations'] ?? null, $id);
+            $defaultLimit = $target['defaultLimit'] ?? null;
+            $maxLimit = $target['maxLimit'] ?? null;
+            if (
+                !is_int($defaultLimit) || !is_int($maxLimit)
+                || $defaultLimit < 1 || $defaultLimit > $maxLimit || $maxLimit > 100
+            ) {
+                throw new InvalidArgumentException("Invalid read target limits for '{$id}'");
+            }
+            $ids[] = $targetId;
+            $result[] = [
+                'id' => $targetId,
+                'projection' => $projection,
+                'fields' => $fields,
+                'operations' => $operations,
+                'defaultLimit' => $defaultLimit,
+                'maxLimit' => $maxLimit,
+            ];
+        }
+        return $result;
+    }
+
+    /** @return list<string> */
+    private static function readTargetFields(mixed $value, string $id): array
+    {
+        if (!is_array($value) || !array_is_list($value) || $value === []) {
+            throw new InvalidArgumentException("Invalid read target fields for '{$id}'");
+        }
+        $result = [];
+        foreach ($value as $field) {
+            if (!is_string($field) || $field === '' || strlen($field) > 255 || in_array($field, $result, true)) {
+                throw new InvalidArgumentException("Invalid read target fields for '{$id}'");
+            }
+            $result[] = $field;
+        }
+        return $result;
+    }
+
+    /** @return list<string> */
+    private static function readTargetOperations(mixed $value, string $id): array
+    {
+        if (!is_array($value) || !array_is_list($value) || $value === []) {
+            throw new InvalidArgumentException("Invalid read target operations for '{$id}'");
+        }
+        $result = [];
+        foreach ($value as $operation) {
+            if (
+                !is_string($operation) || !in_array($operation, ['LIST', 'GET'], true)
+                || in_array($operation, $result, true)
+            ) {
+                throw new InvalidArgumentException("Invalid read target operations for '{$id}'");
+            }
+            $result[] = $operation;
+        }
+        return $result;
+    }
+
+    private static function identifier(string $value): bool
+    {
+        return strlen($value) <= 128
+            && preg_match('/^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)+$/D', $value) === 1;
     }
 
     /**

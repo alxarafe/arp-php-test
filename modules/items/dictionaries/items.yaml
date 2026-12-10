@@ -1,0 +1,23 @@
+apiVersion: arp.dictionary/v1
+elements:
+  - id: demo.items.id
+    type: INTEGER
+    constraints:
+      bits: 64
+      signed: true
+    label: ID
+  - id: demo.items.code
+    type: STRING
+    constraints:
+      minimumLength: 1
+      maximumLength: 12
+      pattern: '^[A-Z0-9-]{1,12}$'
+    label: Code
+  - id: demo.items.rating
+    type: INTEGER
+    constraints:
+      bits: 8
+      signed: true
+      minimum: '0'
+      maximum: '10'
+    label: Rating

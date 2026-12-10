@@ -15,6 +15,7 @@ final class ModuleManager
     private readonly array $discovered;
     private readonly ModuleStateStore $store;
     private readonly DatabaseConfiguration $observationDatabase;
+    private ?ModuleReadService $readService = null;
 
     public function __construct(
         private readonly PDO $db,
@@ -55,6 +56,7 @@ final class ModuleManager
 
     public function install(string $id): void
     {
+        $this->readService = null;
         $module = $this->module($id);
         $states = $this->store->installed();
         if (isset($states[$id])) {
@@ -87,6 +89,7 @@ final class ModuleManager
 
     public function enable(string $id): void
     {
+        $this->readService = null;
         $module = $this->module($id);
         $states = $this->store->installed();
         if (!isset($states[$id])) {
@@ -112,6 +115,7 @@ final class ModuleManager
 
     public function disable(string $id): void
     {
+        $this->readService = null;
         $this->module($id);
         $states = $this->store->installed();
         if (!isset($states[$id])) {
@@ -215,6 +219,39 @@ final class ModuleManager
             $modules[] = $this->module($id);
         }
         return (new ModuleObservedCdsCatalog($this->observationDatabase))->build($modules);
+    }
+
+    public function readService(): ModuleReadService
+    {
+        if ($this->readService === null) {
+            $modules = [];
+            foreach ($this->loadOrder() as $id) {
+                $modules[] = $this->module($id);
+            }
+            $this->readService = new ModuleReadService($modules, $this->observationDatabase);
+        }
+        return $this->readService;
+    }
+
+    /** @return array<mixed> */
+    public function read(string $request): array
+    {
+        return $this->readService()->invoke($request);
+    }
+
+    /**
+     * @return list<array{
+     *     id: string,
+     *     projection: string,
+     *     fields: list<string>,
+     *     operations: list<string>,
+     *     defaultLimit: int,
+     *     maxLimit: int
+     * }>
+     */
+    public function readTargets(): array
+    {
+        return $this->readService()->targets();
     }
 
     private function module(string $id): ModuleManifest

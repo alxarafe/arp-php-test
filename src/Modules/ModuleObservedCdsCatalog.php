@@ -6,7 +6,9 @@ namespace ArpPhpTest\Modules;
 
 use Alxarafe\Arp\Cds\Physical\MariaDbObservationProvider;
 use Alxarafe\Arp\Cds\Physical\PhysicalCatalog;
+use Alxarafe\Arp\Dictionary\Cds\ReadCatalog;
 use Alxarafe\Arp\Dictionary\Cds\ReadResolver;
+use Alxarafe\Arp\Dictionary\Cds\ReadResult;
 use ArpPhpTest\Infrastructure\DatabaseConfiguration;
 use PDO;
 
@@ -22,13 +24,44 @@ final class ModuleObservedCdsCatalog
     /** @param iterable<ModuleManifest> $modules */
     public function build(iterable $modules): EffectiveCds
     {
+        $compiled = $this->compile($modules);
+        if ($compiled['catalog'] === null) {
+            return new EffectiveCds(null, $compiled['issues']);
+        }
+        return new EffectiveCds($compiled['catalog']->resolve(), []);
+    }
+
+    /** @param iterable<ModuleManifest> $modules */
+    public function readCatalog(iterable $modules): ReadCatalog
+    {
+        $compiled = $this->compile($modules);
+        if ($compiled['catalog'] !== null) {
+            return $compiled['catalog'];
+        }
+        $issues = $compiled['issues'];
+        if ($issues === []) {
+            $issues = [[
+                'family' => 'definition-invalid',
+                'code' => 'CDS_READ_INVALID_DEFINITION',
+                'at' => '/',
+            ]];
+        }
+        return new FailedReadCatalog(new ReadResult(['valid' => false, 'issues' => $issues]));
+    }
+
+    /**
+     * @param iterable<ModuleManifest> $modules
+     * @return array{catalog: ?PhysicalCatalog, issues: list<array<mixed, mixed>>}
+     */
+    private function compile(iterable $modules): array
+    {
         $manifests = [];
         foreach ($modules as $module) {
             $manifests[] = $module;
         }
         $dictionary = $this->dictionaries->build($manifests);
         if ($dictionary->catalog === null) {
-            return new EffectiveCds(null, $dictionary->issues);
+            return ['catalog' => null, 'issues' => $dictionary->issues];
         }
         $resolver = new ReadResolver();
         /** @var array{logical: array<string, object>, projections: array<string, object>} $sources */
@@ -40,18 +73,18 @@ final class ModuleObservedCdsCatalog
                     try {
                         $source = $this->reader->read($module, $relativePath, $sourceId, 'MODULE_CDS');
                     } catch (ModuleSourceException $exception) {
-                        return new EffectiveCds(null, [$exception->issue()]);
+                        return ['catalog' => null, 'issues' => [$exception->issue()]];
                     }
                     $parsed = $resolver->parse($source);
                     if (!$parsed['valid']) {
-                        return new EffectiveCds(null, self::issues($parsed['issues']));
+                        return ['catalog' => null, 'issues' => self::issues($parsed['issues'])];
                     }
                     if (!isset($parsed['document']) || !$parsed['document'] instanceof \stdClass) {
-                        return new EffectiveCds(null, [[
+                        return ['catalog' => null, 'issues' => [[
                             'family' => 'definition-invalid',
                             'code' => 'CDS_READ_SOURCE_INVALID',
                             'at' => ReadResolver::pointer('sources', $sourceId),
-                        ]]);
+                        ]]];
                     }
                     $sources[$kind][$sourceId] = $parsed['document'];
                 }
@@ -71,12 +104,12 @@ final class ModuleObservedCdsCatalog
             }
         }
         if (count($providers) > 256) {
-            return new EffectiveCds(null, [[
+            return ['catalog' => null, 'issues' => [[
                 'code' => 'MODULE_OBSERVATION_LIMIT',
                 'providerId' => 'module',
                 'sourceId' => 'observations',
                 'path' => '',
-            ]]);
+            ]]];
         }
         $definitions = (object) [
             'physical' => new \stdClass(),
@@ -84,7 +117,7 @@ final class ModuleObservedCdsCatalog
             'projections' => (object) $sources['projections'],
         ];
         $catalog = new PhysicalCatalog($dictionary->catalog, $definitions, $providers);
-        return new EffectiveCds($catalog->resolve(), []);
+        return ['catalog' => $catalog, 'issues' => []];
     }
 
     /**

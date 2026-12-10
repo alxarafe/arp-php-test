@@ -54,6 +54,7 @@ final class ModuleManifestTest extends TestCase
         self::assertSame([], $module->dictionaries);
         self::assertSame(['physical' => [], 'logical' => [], 'projections' => []], $module->cds);
         self::assertSame([], $module->observations);
+        self::assertSame([], $module->readTargets);
     }
 
     public function testManifestAcceptsDictionaryDeclarations(): void
@@ -108,6 +109,34 @@ final class ModuleManifestTest extends TestCase
         ], $module->observations);
     }
 
+    public function testManifestAcceptsReadTargetDeclarations(): void
+    {
+        $module = ModuleManifest::fromArray([
+            'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+            'entrypoint' => 'bootstrap.php',
+            'arp' => [
+                'read' => [
+                    'targets' => [[
+                        'id' => 'demo.items',
+                        'projection' => 'demo.items.public',
+                        'fields' => ['id', 'code', 'rating'],
+                        'operations' => ['LIST', 'GET'],
+                        'defaultLimit' => 2,
+                        'maxLimit' => 10,
+                    ]],
+                ],
+            ],
+        ], $this->dir);
+        self::assertSame([[
+            'id' => 'demo.items',
+            'projection' => 'demo.items.public',
+            'fields' => ['id', 'code', 'rating'],
+            'operations' => ['LIST', 'GET'],
+            'defaultLimit' => 2,
+            'maxLimit' => 10,
+        ]], $module->readTargets);
+    }
+
     public function testManifestAcceptsEmptyArpConfiguration(): void
     {
         $module = ModuleManifest::fromArray([
@@ -116,6 +145,7 @@ final class ModuleManifestTest extends TestCase
         ], $this->dir);
         self::assertSame([], $module->dictionaries);
         self::assertSame(['physical' => [], 'logical' => [], 'projections' => []], $module->cds);
+        self::assertSame([], $module->readTargets);
     }
 
     /** @return iterable<string, array{array<string, mixed>, string}> */
@@ -374,6 +404,154 @@ final class ModuleManifestTest extends TestCase
                 ]]],
             ],
             'Duplicate cds observation table',
+        ];
+        yield 'read must be a map' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['read' => ['demo.items']],
+            ],
+            'Invalid read configuration',
+        ];
+        yield 'unknown read property' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['read' => ['unknown' => []]],
+            ],
+            'Unknown read configuration property: unknown',
+        ];
+        yield 'read targets must be a list' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['read' => ['targets' => ['id' => 'demo.items']]],
+            ],
+            'Invalid read targets',
+        ];
+        yield 'read target must be a map' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['read' => ['targets' => ['demo.items']]],
+            ],
+            'Invalid read target for',
+        ];
+        yield 'unknown read target property' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['read' => ['targets' => [[
+                    'id' => 'demo.items', 'projection' => 'demo.items.public', 'fields' => ['id'],
+                    'operations' => ['LIST'], 'defaultLimit' => 1, 'maxLimit' => 1, 'unknown' => true,
+                ]]]],
+            ],
+            'Unknown read target property: unknown',
+        ];
+        yield 'invalid read target id' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['read' => ['targets' => [[
+                    'id' => 'items', 'projection' => 'demo.items.public', 'fields' => ['id'],
+                    'operations' => ['LIST'], 'defaultLimit' => 1, 'maxLimit' => 1,
+                ]]]],
+            ],
+            'Invalid read target id',
+        ];
+        yield 'duplicate read target id' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['read' => ['targets' => [
+                    [
+                        'id' => 'demo.items', 'projection' => 'demo.items.public', 'fields' => ['id'],
+                        'operations' => ['LIST'], 'defaultLimit' => 1, 'maxLimit' => 1,
+                    ],
+                    [
+                        'id' => 'demo.items', 'projection' => 'demo.items.other', 'fields' => ['id'],
+                        'operations' => ['GET'], 'defaultLimit' => 1, 'maxLimit' => 1,
+                    ],
+                ]]],
+            ],
+            'Duplicate read target id',
+        ];
+        yield 'invalid read target projection' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['read' => ['targets' => [[
+                    'id' => 'demo.items', 'projection' => 'public', 'fields' => ['id'],
+                    'operations' => ['LIST'], 'defaultLimit' => 1, 'maxLimit' => 1,
+                ]]]],
+            ],
+            'Invalid read target projection',
+        ];
+        yield 'read target fields must be nonempty' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['read' => ['targets' => [[
+                    'id' => 'demo.items', 'projection' => 'demo.items.public', 'fields' => [],
+                    'operations' => ['LIST'], 'defaultLimit' => 1, 'maxLimit' => 1,
+                ]]]],
+            ],
+            'Invalid read target fields',
+        ];
+        yield 'read target fields must be unique' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['read' => ['targets' => [[
+                    'id' => 'demo.items', 'projection' => 'demo.items.public', 'fields' => ['id', 'id'],
+                    'operations' => ['LIST'], 'defaultLimit' => 1, 'maxLimit' => 1,
+                ]]]],
+            ],
+            'Invalid read target fields',
+        ];
+        yield 'read target operations must be read-only' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['read' => ['targets' => [[
+                    'id' => 'demo.items', 'projection' => 'demo.items.public', 'fields' => ['id'],
+                    'operations' => ['CREATE'], 'defaultLimit' => 1, 'maxLimit' => 1,
+                ]]]],
+            ],
+            'Invalid read target operations',
+        ];
+        yield 'read target operations must be unique' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['read' => ['targets' => [[
+                    'id' => 'demo.items', 'projection' => 'demo.items.public', 'fields' => ['id'],
+                    'operations' => ['LIST', 'LIST'], 'defaultLimit' => 1, 'maxLimit' => 1,
+                ]]]],
+            ],
+            'Invalid read target operations',
+        ];
+        yield 'read target default limit exceeds max' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['read' => ['targets' => [[
+                    'id' => 'demo.items', 'projection' => 'demo.items.public', 'fields' => ['id'],
+                    'operations' => ['LIST'], 'defaultLimit' => 2, 'maxLimit' => 1,
+                ]]]],
+            ],
+            'Invalid read target limits',
+        ];
+        yield 'read target max limit exceeds host cap' => [
+            [
+                'id' => 'catalog', 'name' => 'Catalog', 'version' => '0.1.0',
+                'entrypoint' => 'bootstrap.php',
+                'arp' => ['read' => ['targets' => [[
+                    'id' => 'demo.items', 'projection' => 'demo.items.public', 'fields' => ['id'],
+                    'operations' => ['LIST'], 'defaultLimit' => 1, 'maxLimit' => 101,
+                ]]]],
+            ],
+            'Invalid read target limits',
         ];
     }
 

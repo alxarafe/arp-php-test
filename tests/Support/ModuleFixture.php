@@ -27,6 +27,14 @@ final class ModuleFixture
      * @param list<string>|null $dictionaries
      * @param array{physical?: list<string>, logical?: list<string>, projections?: list<string>}|null $cds
      * @param list<array{physical: string, table: string}>|null $observations
+     * @param list<array{
+     *     id: string,
+     *     projection: string,
+     *     fields: list<string>,
+     *     operations: list<string>,
+     *     defaultLimit: int,
+     *     maxLimit: int
+     * }>|null $readTargets
      */
     public static function manifest(
         string $id,
@@ -36,6 +44,7 @@ final class ModuleFixture
         ?array $dictionaries = null,
         ?array $cds = null,
         ?array $observations = null,
+        ?array $readTargets = null,
     ): string {
         $manifest = "id: {$id}\n"
             . "name: Fixture {$id}\n"
@@ -80,6 +89,29 @@ final class ModuleFixture
                 foreach ($observations as $observation) {
                     $arp[] = "      - physical: {$observation['physical']}";
                     $arp[] = "        table: {$observation['table']}";
+                }
+            }
+        }
+        if ($readTargets !== null) {
+            if ($readTargets === []) {
+                $arp[] = "  read:";
+                $arp[] = "    targets: []";
+            } else {
+                $arp[] = "  read:";
+                $arp[] = "    targets:";
+                foreach ($readTargets as $target) {
+                    $arp[] = "      - id: {$target['id']}";
+                    $arp[] = "        projection: {$target['projection']}";
+                    $arp[] = "        fields:";
+                    foreach ($target['fields'] as $field) {
+                        $arp[] = "          - {$field}";
+                    }
+                    $arp[] = "        operations:";
+                    foreach ($target['operations'] as $operation) {
+                        $arp[] = "          - {$operation}";
+                    }
+                    $arp[] = "        defaultLimit: {$target['defaultLimit']}";
+                    $arp[] = "        maxLimit: {$target['maxLimit']}";
                 }
             }
         }

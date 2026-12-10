@@ -28,6 +28,9 @@ docker compose exec app php bin/console modules:diagnose
 docker compose exec app php bin/console modules:catalog
 docker compose exec app php bin/console modules:cds
 docker compose exec app php bin/console modules:cds:observed
+docker compose exec app php bin/console modules:install items
+docker compose exec app php bin/console modules:enable items
+docker compose exec app php bin/console modules:read '{"target":"demo.items","operation":"LIST","inputs":{"limit":2}}'
 ./bin/check
 ```
 
@@ -121,6 +124,15 @@ never falls back to the static physical snapshots. `bin/console modules:cds:obse
 prints the observed result. See [docs/module-cds-observed.md](docs/module-cds-observed.md)
 for the mechanism, validation rules and limits.
 
+A module may also declare `arp.read.targets` to expose real LIST/GET reads from
+its observed MariaDB tables. `ModuleManager::readService()` builds an
+application-owned `ListGetHost` with `MariaDbRecordReader`; `ModuleManager::read()`
+invokes it and `bin/console modules:read JSON` exposes the same request shape.
+Only installed and enabled modules contribute targets. The bundled `items`
+module provides `demo.items` over `demo_items`, including exact 64-bit keys. See
+[docs/module-read.md](docs/module-read.md) for declaration rules, CLI examples,
+cursor scope and policy limits.
+
 ## Architecture rules (Deptrac)
 
 Deptrac 4.7 enforces the existing class boundaries configured in `deptrac.yaml`.
@@ -130,7 +142,8 @@ It does not add interfaces, layers or production directories.
 | --- | --- | --- |
 | `Core` | `src/` | `ArpPublic`, `Symfony` |
 | `ModuleCatalog` | `modules/catalog/` | `Core`, `ArpPublic` |
-| `Tests` | `tests/` | `Core`, `ModuleCatalog`, `ArpPublic`, `PhpUnit` |
+| `ModuleItems` | `modules/items/` | `Core`, `ArpPublic` |
+| `Tests` | `tests/` | `Core`, `ModuleCatalog`, `ModuleItems`, `ArpPublic`, `PhpUnit` |
 | `ArpPublic` | `Alxarafe\Arp\*` except `Dictionary\Internal\*` | n/a |
 | `ArpInternal` | `Alxarafe\Arp\Dictionary\Internal\*` | n/a (no layer may depend on it) |
 | `Symfony`, `PhpUnit` | vendor namespaces used by this repository | n/a |
@@ -210,5 +223,5 @@ Validated with PHP 8.6.0 and MariaDB 12.3.3: Docker build and startup, Composer
 installation and platform requirements, HTTP `/health`, catalog discovery,
 installation, enable/disable, diagnosis, and enabled-state persistence after
 restarting both services. `bin/check` passed PHPStan at `max` level, PSR-12
-without violations, 83 unit tests (284 assertions) and 22 integration tests
-(294 assertions). Run it again after subsequent changes.
+without violations, 101 unit tests (333 assertions, 1 skipped) and 30
+integration tests (432 assertions). Run it again after subsequent changes.
