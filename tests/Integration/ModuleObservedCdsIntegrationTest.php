@@ -20,8 +20,8 @@ final class ModuleObservedCdsIntegrationTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->db = Database::connect('arp_php_test_integration');
-        $this->configuration = Database::configuration('arp_php_test_integration');
+        $this->db = Database::connect(Database::integrationName());
+        $this->configuration = Database::configuration(Database::integrationName());
         $this->fixture = new ModuleFixture();
         $this->dropFixtureTables();
     }
@@ -49,7 +49,7 @@ final class ModuleObservedCdsIntegrationTest extends TestCase
         $source = self::object($physical->source);
         self::assertSame('mariadb', self::stringValue($source->dialect));
         self::assertSame('catalog_products', self::stringValue($source->name));
-        self::assertSame('arp_php_test_integration', self::stringValue($source->schema));
+        self::assertSame(Database::integrationName(), self::stringValue($source->schema));
         self::assertSame(['sku'], self::arrayValue($physical->primaryKey));
         self::assertCount(2, self::arrayValue($physical->columns));
 

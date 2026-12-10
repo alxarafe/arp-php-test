@@ -21,7 +21,7 @@ final class ModuleLifecycleTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->db = Database::connect('arp_php_test_integration');
+        $this->db = Database::connect(Database::integrationName());
         $this->dropModuleTables();
         $this->fixture = new ModuleFixture();
     }

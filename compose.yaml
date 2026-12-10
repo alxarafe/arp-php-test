@@ -3,7 +3,7 @@ services:
     image: mariadb:12.3
     environment:
       MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD in .env}
-      MARIADB_DATABASE: ${DB_NAME:-arp_php_test}
+      MARIADB_DATABASE: ${DB_NAME:-arp-php-test}
       MARIADB_USER: ${DB_USER:-arp}
       MARIADB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
     volumes:

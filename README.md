@@ -38,6 +38,18 @@ docker compose exec app php bin/console modules:write '{"target":"demo.items","o
 To deactivate without dropping tables:
 `docker compose exec app php bin/console modules:disable catalog`.
 
+## Database names and grants
+
+MariaDB treats `_` and `%` in `GRANT` database names as wildcards. The official
+entrypoint escapes `_`, so `information_schema` stores `arp\_php\_test` and
+ARP's literal `TABLE_SCHEMA` check fails; removing the escape makes the grant
+match other databases such as `arpXphpXtest`. The application therefore uses
+wildcard-free names: `arp-php-test` and `arp-php-test-integration`.
+`docker/mariadb/init.sh` rejects `_`/`%` in `DB_NAME` and grants only those
+literal databases. See [docs/database-grants.md](docs/database-grants.md) for
+the evidence, resulting permissions and the migration procedure for existing
+volumes.
+
 ## ARP-PHP dependency
 
 `arp-php` has no published release yet, so it is installed from its Git
@@ -187,7 +199,7 @@ namespaces require an explicit layer.
 ## Tests
 
 `composer test` runs unit tests. `composer test:integration` uses **only** the
-dedicated `arp_php_test_integration` database created on fresh MariaDB startup.
+dedicated `arp-php-test-integration` database created on fresh MariaDB startup.
 Integration tests are destructive to that test database and should not run
 concurrently. `./bin/check` invokes static analysis, architecture checks, style
 checks and both test suites in the container.
@@ -209,7 +221,7 @@ It starts the existing Docker Compose stack with PHP 8.6 and MariaDB 12.3, check
 the diff for whitespace errors, validates `composer.json`/`composer.lock`, checks
 the platform requirements, and runs `./bin/check` for static analysis,
 architecture checks, style and both test suites. The integration suite always
-targets the dedicated `arp_php_test_integration` database created by
+targets the dedicated `arp-php-test-integration` database created by
 `docker/mariadb/init.sh`, never the application database.
 
 ## Environment
@@ -237,5 +249,5 @@ Validated with PHP 8.6.0 and MariaDB 12.3.3: Docker build and startup, Composer
 installation and platform requirements, HTTP `/health`, catalog discovery,
 installation, enable/disable, diagnosis, and enabled-state persistence after
 restarting both services. `bin/check` passed PHPStan at `max` level, PSR-12
-without violations, 124 unit tests (400 assertions, 1 skipped) and 41
+without violations, 127 unit tests (403 assertions, 1 skipped) and 41
 integration tests (621 assertions). Run it again after subsequent changes.

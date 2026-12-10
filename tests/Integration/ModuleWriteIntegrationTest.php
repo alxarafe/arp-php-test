@@ -18,8 +18,8 @@ final class ModuleWriteIntegrationTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->db = Database::connect('arp_php_test_integration');
-        $this->configuration = Database::configuration('arp_php_test_integration');
+        $this->db = Database::connect(Database::integrationName());
+        $this->configuration = Database::configuration(Database::integrationName());
         $this->db->exec('DROP TABLE IF EXISTS demo_items');
         $this->db->exec('DROP TABLE IF EXISTS app_modules');
     }
