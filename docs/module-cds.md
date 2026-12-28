@@ -7,7 +7,9 @@ los módulos instalados y activos y usa el resolutor público de ARP-PHP.
 ## Declaración en `module.yaml`
 
 `arp.cds` es opcional. Admite `physical`, `logical` y `projections`, cada uno como
-lista de rutas relativas al directorio del módulo:
+lista de rutas relativas al directorio del módulo. También admite
+`observations` para el [modo observado](module-cds-observed.md), que no se
+utiliza al resolver el catálogo declarativo:
 
 ```yaml
 arp:

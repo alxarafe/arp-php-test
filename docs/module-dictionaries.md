@@ -6,8 +6,9 @@ en tiempo de ejecución con la API pública de ARP-PHP.
 
 ## Declaración en `module.yaml`
 
-La propiedad `arp` es opcional. Si existe, solo admite `dictionaries`, una lista
-de rutas relativas al directorio del módulo:
+La propiedad `arp` es opcional y admite `dictionaries`, `cds`, `read` y `write`.
+Este documento describe `dictionaries`, una lista de rutas relativas al
+directorio del módulo:
 
 ```yaml
 id: catalog
@@ -21,7 +22,9 @@ arp:
 ```
 
 Los manifiestos que no declaran `arp` siguen siendo válidos y no aportan
-fuentes. `arp: {}` y `arp.dictionaries: []` tampoco aportan fuentes.
+fuentes ARP. `arp: {}` y `arp.dictionaries: []` tampoco aportan fuentes de
+diccionario. Las otras declaraciones se describen en las guías de
+[CDS](module-cds.md), [lectura](module-read.md) y [escritura](module-write.md).
 
 ### Reglas de rutas
 
