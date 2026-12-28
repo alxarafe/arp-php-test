@@ -17,3 +17,6 @@ do not copy engine internals or assume support for HTTP CRUD or DELETE.
 - [Documentation index](docs/README.md): engineering and historical material.
 - [Agent instructions](AGENTS.md): repository rules.
 - [Composer configuration](composer.json): dependencies and checks.
+
+- [Application architecture](docs/architecture/README.md): consumer boundaries and dependencies.
+- [Quality index](docs/qa/README.md): checks and coverage.
