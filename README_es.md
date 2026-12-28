@@ -55,6 +55,8 @@ docker compose exec app php bin/console modules:read '{"target":"demo.items","op
 
 Detén los servicios con `docker compose down`. El volumen de base de datos se conserva.
 
+Consulta la [guía de inicio rápido](docs/public/es/getting-started/getting-started.md) para inspeccionar metadatos.
+
 ## Desarrollo y documentación
 
 Es una referencia de desarrollo, no un despliegue de producción. ARP-PHP se consume

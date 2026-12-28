@@ -56,6 +56,8 @@ docker compose exec app php bin/console modules:read '{"target":"demo.items","op
 
 Stop the stack with `docker compose down`. The database volume is retained.
 
+See the [getting-started guide](docs/public/en/getting-started/getting-started.md) for metadata inspection.
+
 ## Development and documentation
 
 This is a development reference, not a production deployment. ARP-PHP is consumed

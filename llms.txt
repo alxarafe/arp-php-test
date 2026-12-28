@@ -10,6 +10,9 @@ do not copy engine internals or assume support for HTTP CRUD or DELETE.
 
 - [README](README.md): requirements, installation and basic CLI example.
 - [Spanish README](README_es.md): equivalent introduction.
+- [Getting started](docs/public/en/getting-started/getting-started.md): reproducible demo and metadata inspection.
+- [Module integration](docs/public/en/modules/integration.md): manifests and catalogs.
+- [Resource operations](docs/public/en/resources/operations.md): CLI reads and writes.
 - [Public documentation](docs/public/README.md): integration guides.
 - [Documentation index](docs/README.md): engineering and historical material.
 - [Agent instructions](AGENTS.md): repository rules.
