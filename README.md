@@ -69,7 +69,8 @@ style, unit and integration checks. Integration tests modify the dedicated test
 database and must not run concurrently or against application data.
 
 See the [public guides](docs/public/README.md), [documentation index](docs/README.md)
-and [agent instructions](AGENTS.md).
+and [agent instructions](AGENTS.md). See also [contributing](CONTRIBUTING.md)
+and the [changelog](CHANGELOG.md).
 
 ## License
 

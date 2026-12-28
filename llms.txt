@@ -20,3 +20,5 @@ do not copy engine internals or assume support for HTTP CRUD or DELETE.
 
 - [Application architecture](docs/architecture/README.md): consumer boundaries and dependencies.
 - [Quality index](docs/qa/README.md): checks and coverage.
+- [Contribution guidelines](CONTRIBUTING.md): development and review workflow.
+- [Changelog](CHANGELOG.md): notable source changes.

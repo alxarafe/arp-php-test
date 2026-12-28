@@ -14,6 +14,7 @@ English equivalents are available.
 - [Module lifecycle test coverage (Spanish)](module-lifecycle-tests.md).
 - [CI workflow](../.github/workflows/ci.yml) and [quality check entry point](../bin/check).
 - [Agent instructions](../AGENTS.md).
+- [Contribution guidelines](../CONTRIBUTING.md) and [changelog](../CHANGELOG.md).
 
 ## History
 

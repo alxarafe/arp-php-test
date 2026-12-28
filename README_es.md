@@ -70,6 +70,8 @@ ni sobre datos de la aplicación.
 
 Consulta las [guías públicas (English)](docs/public/README.md), el
 [índice documental (English)](docs/README.md) y las [normas para agentes](AGENTS.md).
+Consulta también las [normas de contribución (English)](CONTRIBUTING.md)
+y el [historial de cambios (English)](CHANGELOG.md).
 
 ## Licencia
 
