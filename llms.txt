@@ -1,0 +1,16 @@
+# ARP-PHP-Test
+
+> Modular PHP reference application and integration test bed consuming public ARP-PHP APIs.
+
+This repository is not an ARP engine. The application owns module lifecycle,
+database configuration and access policies. Use the pinned Composer dependency;
+do not copy engine internals or assume support for HTTP CRUD or DELETE.
+
+## Documentation
+
+- [README](README.md): requirements, installation and basic CLI example.
+- [Spanish README](README_es.md): equivalent introduction.
+- [Public documentation](docs/public/README.md): integration guides.
+- [Documentation index](docs/README.md): engineering and historical material.
+- [Agent instructions](AGENTS.md): repository rules.
+- [Composer configuration](composer.json): dependencies and checks.

@@ -1,0 +1,253 @@
+# ARP PHP integration test application
+
+[![CI](https://github.com/alxarafe/arp-php-test/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/alxarafe/arp-php-test/actions/workflows/ci.yml)
+[![PHP](https://img.shields.io/badge/PHP-8.6-777BB4?logo=php&logoColor=white)](https://www.php.net/)
+[![PHPStan](https://img.shields.io/badge/PHPStan-level%20max-1A7BB7)](https://phpstan.org/)
+[![PSR-12](https://img.shields.io/badge/code%20style-PSR--12-4B8BBE)](https://www.php-fig.org/psr/psr-12/)
+[![Deptrac](https://img.shields.io/badge/Deptrac-4.7-2F855A)](https://github.com/deptrac/deptrac)
+
+The CI badge reflects the actual workflow result; PHPStan level max, PSR-12 and
+Deptrac are enforced inside that workflow. The remaining badges are
+informational tool/version indicators, not static PASS results.
+
+PHP 8.6 + MariaDB 12.3 + PDO, with no application framework or ORM. This is an
+**application consuming ARP** through its public Composer API, not an
+implementation of `arp-php`.
+
+## Run locally
+
+```bash
+cd ~/Desarrollo/Alxarafe/arp-php-test
+cp .env.example .env
+docker compose up --build -d
+curl http://localhost:8088/health
+docker compose exec app php bin/console modules:list
+docker compose exec app php bin/console modules:install catalog
+docker compose exec app php bin/console modules:enable catalog
+docker compose exec app php bin/console modules:diagnose
+docker compose exec app php bin/console modules:catalog
+docker compose exec app php bin/console modules:cds
+docker compose exec app php bin/console modules:cds:observed
+docker compose exec app php bin/console modules:install items
+docker compose exec app php bin/console modules:enable items
+docker compose exec app php bin/console modules:read '{"target":"demo.items","operation":"LIST","inputs":{"limit":2}}'
+docker compose exec app php bin/console modules:write '{"target":"demo.items","operation":"CREATE","inputs":{"values":{"id":"9007199254740995","code":"IT-NEW-01","rating":"4"}}}'
+./bin/check
+```
+
+To deactivate without dropping tables:
+`docker compose exec app php bin/console modules:disable catalog`.
+
+## Database names and grants
+
+MariaDB treats `_` and `%` in `GRANT` database names as wildcards. The official
+entrypoint escapes `_`, so `information_schema` stores `arp\_php\_test` and
+ARP's literal `TABLE_SCHEMA` check fails; removing the escape makes the grant
+match other databases such as `arpXphpXtest`. The application therefore uses
+wildcard-free names: `arp-php-test` and `arp-php-test-integration`.
+`docker/mariadb/init.sh` rejects `_`/`%` in `DB_NAME` and grants only those
+literal databases. See [docs/database-grants.md](../database-grants.md) for
+the evidence, resulting permissions and the migration procedure for existing
+volumes.
+
+## ARP-PHP dependency
+
+`arp-php` has no published release yet, so it is installed from its Git
+repository. `composer.json` tracks `alxarafe/arp-php:dev-main`, while
+`composer.lock` pins the reproducible commit
+`3ea389cf1b9e3de723172be336151186ac78d66f`; installs use the lock file.
+
+```bash
+docker compose run --rm app composer install
+```
+
+To update the dependency, resolve `dev-main` again and commit the resulting
+lock reference:
+
+```bash
+docker compose run --rm app composer update alxarafe/arp-php --with-dependencies
+```
+
+Verify the `source.reference` for `alxarafe/arp-php` in `composer.lock`, then
+commit both `composer.json` and `composer.lock`. The application consumes only
+the public dictionary, CDS and CRUD APIs (`CatalogBuilder`, `Source`, `Catalog`,
+`ReadResolver`, `ReadResult`, `ListGetHost`, `CrudHost`, `MariaDbRecordReader`,
+`MariaDbRecordWriter`); do not copy ARP internals or add local absolute path
+repositories. The test fixture builds a small dictionary and validates both
+accepted and rejected values.
+
+## Module lifecycle (PHP-TEST-MOD-001 MVP)
+
+Each direct child folder of `modules/` containing a valid `module.yaml` is a
+candidate. Discovery alone does **not** execute code or SQL. The folder name and
+module ID must match. `bootstrap.php` is executed only for installed + enabled
+modules on application boot. An installed but disabled module retains its data.
+
+`modules:install` runs trusted `database/install/*.sql` files lexically, **one
+statement per file**. These scripts must be idempotent; MariaDB DDL is generally
+not transactional. If installation fails after a DDL change, retry only after
+inspecting state. No automatic uninstall, migrations, marketplace or hot reload.
+
+Dependencies are installed and enabled explicitly. Missing dependencies, active
+cycles and duplicate IDs are errors. Disabling a module with enabled dependents
+is blocked. The application is restarted after module state changes to refresh
+processes other than short-lived CLI and PHP built-in server requests.
+
+Modules are trusted executable PHP code; do not install untrusted plugin folders.
+The SQL constraints are intentionally application-owned, not generated by ARP.
+
+## Module ARP dictionaries and CDS metadata
+
+A module may declare optional `arp.dictionaries` entries in `module.yaml`, each a
+safe relative path inside the module directory:
+
+```yaml
+arp:
+  dictionaries:
+    - dictionaries/product.yaml
+```
+
+`ModuleManager::effectiveCatalog()` builds one catalog from the installed and
+enabled modules in load order, uses stable `providerId`/`sourceId` values
+(`module:<id>` and `module:<id>/<relative-path>`) and returns either the ARP
+catalog or diagnostics with no partial catalog. ARP issues are preserved,
+including provenance. `bin/console modules:catalog` prints the effective result.
+Discovery still parses manifests only; dictionary files are read and validated
+only while building the active catalog. See
+[docs/module-dictionaries.md](../module-dictionaries.md) for path rules,
+diagnostics and the symlink policy.
+
+A module may also declare optional `arp.cds` snapshots for `physical`, `logical`
+and `projections`. `ModuleManager::effectiveCds()` first builds the dictionary
+catalog for the installed and enabled modules, then resolves all declared CDS
+sources in one `ReadResolver::resolveSources()` call. Source handles are
+`module:<id>:<kind>:<relative-path>`, so ARP diagnostics keep module/file
+provenance. If the dictionary catalog fails, its diagnostics are returned and
+no CDS work is attempted; otherwise the original `ReadResult` is kept and no
+partial metadata is exposed. `bin/console modules:cds` prints the effective
+result. See [docs/module-cds.md](../module-cds.md) for declaration, resolution
+and limits.
+
+A module may also declare explicit `arp.cds.observations` entries that map a
+physical descriptor ID to a real MariaDB table. `ModuleManager::observedCds()`
+builds that metadata with `MariaDbObservationProvider` and `PhysicalCatalog`,
+using a fresh non-persistent PDO connection per observation from application
+configuration. It reads only installed and enabled module declarations,
+re-parses logical definitions and projections with `ReadResolver::parse()`, and
+never falls back to the static physical snapshots. `bin/console modules:cds:observed`
+prints the observed result. See [docs/module-cds-observed.md](../module-cds-observed.md)
+for the mechanism, validation rules and limits.
+
+A module may also declare `arp.read.targets` to expose real LIST/GET reads from
+its observed MariaDB tables. `ModuleManager::readService()` builds an
+application-owned `ListGetHost` with `MariaDbRecordReader`; `ModuleManager::read()`
+invokes it and `bin/console modules:read JSON` exposes the same request shape.
+Only installed and enabled modules contribute targets. The bundled `items`
+module provides `demo.items` over `demo_items`, including exact 64-bit keys. See
+[docs/module-read.md](../module-read.md) for declaration rules, CLI examples,
+cursor scope and policy limits.
+
+A module may also declare `arp.write.projections` and `arp.write.targets` to
+expose real CREATE/UPDATE writes from its observed MariaDB tables.
+`ModuleManager::writeService()` builds an application-owned `CrudHost` with
+`MariaDbRecordWriter`; `ModuleManager::write()` invokes it and
+`bin/console modules:write JSON` exposes the same request shape. CREATE and
+UPDATE are declarative per target and per operation; DELETE is not supported.
+Write-only projections are excluded from both read catalogs. The bundled `items`
+module provides `demo.items`, where CREATE accepts `id`, `code` and `rating` and
+UPDATE accepts only `rating`, preserving primary-key immutability. See
+[docs/module-write.md](../module-write.md) for declaration rules, CLI examples,
+UPDATE conflicts, policy limits and the live module-active gate.
+
+## Architecture rules (Deptrac)
+
+Deptrac 4.7 enforces the existing class boundaries configured in `deptrac.yaml`.
+It does not add interfaces, layers or production directories.
+
+| Layer | Classes | May depend on |
+| --- | --- | --- |
+| `Core` | `src/` | `ArpPublic`, `Symfony` |
+| `ModuleCatalog` | `modules/catalog/` | `Core`, `ArpPublic` |
+| `ModuleItems` | `modules/items/` | `Core`, `ArpPublic` |
+| `Tests` | `tests/` | `Core`, `ModuleCatalog`, `ModuleItems`, `ArpPublic`, `PhpUnit` |
+| `ArpPublic` | `Alxarafe\Arp\*` except `Dictionary\Internal\*` | n/a |
+| `ArpInternal` | `Alxarafe\Arp\Dictionary\Internal\*` | n/a (no layer may depend on it) |
+| `Symfony`, `PhpUnit` | vendor namespaces used by this repository | n/a |
+
+The ruleset therefore rejects dependencies from `Core` to the concrete catalog
+module, from production classes to tests, between modules, and from any local
+class to ARP internals. A new module must receive its own layer and explicit
+rules; otherwise `composer arch` fails through the unassigned-token check.
+
+```bash
+composer arch            # analyse plus unassigned-token check
+composer arch:negative   # temporary fixtures proving forbidden dependencies fail
+composer arch:test       # both checks
+```
+
+`composer arch:negative` generates temporary classes and a temporary Deptrac
+configuration outside the repository. It asserts that Deptrac reports the four
+prohibited relationships; it is a detection test, not production code.
+
+Limitations: Deptrac analyses class-like tokens. The procedural entrypoints
+`public/index.php`, `bin/console` and `modules/catalog/bootstrap.php` have no
+class token and are not covered. Dynamic filesystem discovery and module
+execution are runtime behaviour, not class dependencies. Only
+`Alxarafe\Arp\Dictionary\Internal\*` is treated as ARP internal. New vendor
+namespaces require an explicit layer.
+
+## Tests
+
+`composer test` runs unit tests. `composer test:integration` uses **only** the
+dedicated `arp-php-test-integration` database created on fresh MariaDB startup.
+Integration tests are destructive to that test database and should not run
+concurrently. `./bin/check` invokes static analysis, architecture checks, style
+checks and both test suites in the container.
+
+This infrastructure does **not** yet claim ARP-DICT-001 conformance. The sample
+catalog and reference tables provide a future integration fixture for the SKU.
+
+## Code quality
+
+`composer analyse` runs PHPStan at `max` level over `src`, `modules`, `tests`,
+`public` and `bin/console`. `composer cs` checks PSR-12 with PHP_CodeSniffer and
+`composer cs:fix` applies automatic fixes. Configuration lives in
+`phpstan.neon.dist` and `phpcs.xml.dist`; no baselines or exclusions are used.
+
+## Continuous integration
+
+GitHub Actions runs `.github/workflows/ci.yml` on every push and pull request.
+It starts the existing Docker Compose stack with PHP 8.6 and MariaDB 12.3, checks
+the diff for whitespace errors, validates `composer.json`/`composer.lock`, checks
+the platform requirements, and runs `./bin/check` for static analysis,
+architecture checks, style and both test suites. The integration suite always
+targets the dedicated `arp-php-test-integration` database created by
+`docker/mariadb/init.sh`, never the application database.
+
+## Environment
+
+`APP_PORT` defaults to 8088 and is bound to loopback. Do not expose the demo HTTP
+server publicly. MariaDB is internal to Docker Compose; `.env` must never be
+committed. Change development-only passwords before use outside local testing.
+
+## Docker extensions and validation
+
+The official `php:8.6-cli-bookworm` image already includes DOM, Lexbor, SimpleXML,
+XML and XMLWriter. The Dockerfile builds `mbstring`, `pdo_mysql` and `zip`,
+installs `unzip`, and checks all required PHP extensions during the build.
+Rebuilding DOM separately is unnecessary and can fail to find the bundled
+Lexbor headers (`lexbor/html/parser.h`).
+
+Composer installs the versions in `composer.lock` at application startup and
+generates `vendor/autoload.php` before initializing the module registry. Runtime
+dependencies are Symfony YAML and Symfony Dotenv 8.2, plus the pinned ARP-PHP
+revision; PHPUnit 13.5 is the development test runner, with PHPStan 2.4,
+PHP_CodeSniffer 4.0 and Deptrac 4.7 for static analysis, PSR-12 style and
+architecture boundaries.
+
+Validated with PHP 8.6.0 and MariaDB 12.3.3: Docker build and startup, Composer
+installation and platform requirements, HTTP `/health`, catalog discovery,
+installation, enable/disable, diagnosis, and enabled-state persistence after
+restarting both services. `bin/check` passed PHPStan at `max` level, PSR-12
+without violations, 127 unit tests (403 assertions, 1 skipped) and 41
+integration tests (621 assertions). Run it again after subsequent changes.
