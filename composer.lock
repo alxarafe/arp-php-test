@@ -12,16 +12,16 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/alxarafe/arp-php.git",
-                "reference": "3ea389cf1b9e3de723172be336151186ac78d66f"
+                "reference": "b2ca73c2ca3ab0bee9cdcc50572ff024814da5f0"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/alxarafe/arp-php/zipball/3ea389cf1b9e3de723172be336151186ac78d66f",
-                "reference": "3ea389cf1b9e3de723172be336151186ac78d66f",
+                "url": "https://api.github.com/repos/alxarafe/arp-php/zipball/b2ca73c2ca3ab0bee9cdcc50572ff024814da5f0",
+                "reference": "b2ca73c2ca3ab0bee9cdcc50572ff024814da5f0",
                 "shasum": ""
             },
             "require": {
-                "php": ">=8.6",
+                "php": ">=8.5",
                 "symfony/yaml": "^8.2"
             },
             "require-dev": {
@@ -57,7 +57,11 @@
                     "@test:integer",
                     "@test:core",
                     "@test:adapter-port",
-                    "@test:core-classification"
+                    "@test:core-classification",
+                    "@test:discovery",
+                    "@test:minimal-crud",
+                    "@test:publications",
+                    "@test:api"
                 ],
                 "test:conformance": [
                     "@php tests/conformance.php"
@@ -97,17 +101,29 @@
                 ],
                 "test:core-classification": [
                     "@php tests/core-classification.php"
+                ],
+                "test:discovery": [
+                    "@php tests/discovery.php"
+                ],
+                "test:minimal-crud": [
+                    "@php tests/minimal-crud.php"
+                ],
+                "test:publications": [
+                    "@php tests/publications.php"
+                ],
+                "test:api": [
+                    "@php tests/api.php"
                 ]
             },
             "license": [
                 "Apache-2.0"
             ],
-            "description": "Infrastructure-independent ARP scalar dictionary",
+            "description": "Declarative business resource metadata, discovery, validation and execution library for PHP",
             "support": {
                 "source": "https://github.com/alxarafe/arp-php/tree/main",
                 "issues": "https://github.com/alxarafe/arp-php/issues"
             },
-            "time": "2026-12-05T13:46:37+00:00"
+            "time": "2026-12-29T11:14:42+00:00"
         },
         {
             "name": "symfony/dotenv",
@@ -273,16 +289,16 @@
         },
         {
             "name": "symfony/yaml",
-            "version": "v8.2.0",
+            "version": "v8.2.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/yaml.git",
-                "reference": "f73c6c770da98c69037cccfebc314cead3333599"
+                "reference": "0125834befd5ec35e087c7b4df9d4181a4837149"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/yaml/zipball/f73c6c770da98c69037cccfebc314cead3333599",
-                "reference": "f73c6c770da98c69037cccfebc314cead3333599",
+                "url": "https://api.github.com/repos/symfony/yaml/zipball/0125834befd5ec35e087c7b4df9d4181a4837149",
+                "reference": "0125834befd5ec35e087c7b4df9d4181a4837149",
                 "shasum": ""
             },
             "require": {
@@ -326,7 +342,7 @@
             "description": "Loads and dumps YAML files",
             "homepage": "https://symfony.com",
             "support": {
-                "source": "https://github.com/symfony/yaml/tree/v8.2.0"
+                "source": "https://github.com/symfony/yaml/tree/v8.2.2"
             },
             "funding": [
                 {
@@ -346,8 +362,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-27T13:28:56+00:00",
-            "published-time": "2026-11-28T12:11:52+00:00"
+            "time": "2026-12-16T07:52:44+00:00",
+            "published-time": "2026-12-16T08:39:52+00:00"
         }
     ],
     "packages-dev": [
