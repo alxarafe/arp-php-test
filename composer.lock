@@ -12,12 +12,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/alxarafe/arp-php.git",
-                "reference": "b2ca73c2ca3ab0bee9cdcc50572ff024814da5f0"
+                "reference": "ce923a10110342c2435d0bba578da55746e3daa0"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/alxarafe/arp-php/zipball/b2ca73c2ca3ab0bee9cdcc50572ff024814da5f0",
-                "reference": "b2ca73c2ca3ab0bee9cdcc50572ff024814da5f0",
+                "url": "https://api.github.com/repos/alxarafe/arp-php/zipball/ce923a10110342c2435d0bba578da55746e3daa0",
+                "reference": "ce923a10110342c2435d0bba578da55746e3daa0",
                 "shasum": ""
             },
             "require": {
@@ -123,7 +123,7 @@
                 "source": "https://github.com/alxarafe/arp-php/tree/main",
                 "issues": "https://github.com/alxarafe/arp-php/issues"
             },
-            "time": "2026-12-29T11:14:42+00:00"
+            "time": "2026-12-29T12:23:33+00:00"
         },
         {
             "name": "symfony/dotenv",
