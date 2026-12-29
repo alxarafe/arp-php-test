@@ -136,6 +136,54 @@ final class ModuleObservedCdsCatalogTest extends TestCase
         self::assertSame('module:alpha', $effective->issues[0]['providerId']);
     }
 
+    public function testCombinedBudgetUsesArpDiagnosticBeforeObservation(): void
+    {
+        $observations = [];
+        for ($i = 0; $i < 256; $i++) {
+            $observations[] = ['physical' => "alpha.table{$i}", 'table' => "missing_table{$i}"];
+        }
+        $this->fixture->addModule(
+            'alpha',
+            ModuleFixture::manifest(
+                'alpha',
+                [],
+                '1.0.0',
+                'bootstrap.php',
+                null,
+                ['logical' => ['logical.yaml']],
+                $observations,
+            ),
+            self::bootstrap(),
+        );
+        $this->fixture->write('alpha', 'logical.yaml', self::logical('alpha.model', 'alpha.table0'));
+
+        $effective = $this->build();
+
+        self::assertFalse($effective->isValid());
+        self::assertNull($effective->result);
+        self::assertSame('CDS_READ_LIMIT', $effective->issues[0]['code']);
+    }
+
+    public function testWriteOnlySourceIsSelectedOnlyForWriteCatalog(): void
+    {
+        $manifest = ModuleFixture::manifest('alpha')
+            . "arp:\n  write:\n    projections:\n      - write.yaml\n";
+        $this->fixture->addModule('alpha', $manifest, self::bootstrap());
+        $this->fixture->write('alpha', 'write.yaml', "id: [\n");
+        $modules = (new ModuleDiscovery($this->fixture->directory))->discover();
+        $database = new DatabaseConfiguration('db', 3306, 'arp-php-test-integration', 'arp', 'secret');
+        $catalog = new ModuleObservedCdsCatalog($database);
+
+        self::assertTrue($catalog->readCatalog($modules)->resolve()->valid);
+        $write = $catalog->writeCatalog($modules)->resolve();
+        self::assertFalse($write->valid);
+        $projection = $write->projection();
+        self::assertInstanceOf(\stdClass::class, $projection);
+        $issue = self::firstIssue($projection);
+        self::assertSame('CDS_READ_SOURCE_INVALID', $issue->code);
+        self::assertStringContainsString('module:alpha:projections:write.yaml', self::stringValue($issue->at));
+    }
+
     public function testRepositoryCatalogDeclaresObservableTable(): void
     {
         $discovered = (new ModuleDiscovery(dirname(__DIR__, 2) . '/modules'))->discover();

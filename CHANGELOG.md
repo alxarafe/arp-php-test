@@ -16,6 +16,7 @@ source capabilities, not a published package or an ARP engine release.
   architecture and quality indexes, and contribution guidance.
 
 ### Changed
+- Delegate observed CDS source composition and intake limits to ARP.
 - Delegate module publication field and operation validation to the public ARP API.
 
 - Documentation follows the Alxarafe governance standard, preserving historical

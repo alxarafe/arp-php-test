@@ -7,7 +7,7 @@ namespace ArpPhpTest\Modules;
 use Alxarafe\Arp\Cds\Physical\MariaDbObservationProvider;
 use Alxarafe\Arp\Cds\Physical\PhysicalCatalog;
 use Alxarafe\Arp\Dictionary\Cds\ReadCatalog;
-use Alxarafe\Arp\Dictionary\Cds\ReadResolver;
+use Alxarafe\Arp\Dictionary\Source;
 use Alxarafe\Arp\Dictionary\Cds\ReadResult;
 use ArpPhpTest\Infrastructure\DatabaseConfiguration;
 use PDO;
@@ -80,8 +80,7 @@ final class ModuleObservedCdsCatalog
         if ($dictionary->catalog === null) {
             return ['catalog' => null, 'issues' => $dictionary->issues];
         }
-        $resolver = new ReadResolver($write);
-        /** @var array{logical: array<string, object>, projections: array<string, object>} $sources */
+        /** @var array{logical: array<string, Source>, projections: array<string, Source>} $sources */
         $sources = ['logical' => [], 'projections' => []];
         foreach ($manifests as $module) {
             foreach (['logical', 'projections'] as $kind) {
@@ -96,18 +95,7 @@ final class ModuleObservedCdsCatalog
                     } catch (ModuleSourceException $exception) {
                         return ['catalog' => null, 'issues' => [$exception->issue()]];
                     }
-                    $parsed = $resolver->parse($source);
-                    if (!$parsed['valid']) {
-                        return ['catalog' => null, 'issues' => self::issues($parsed['issues'])];
-                    }
-                    if (!isset($parsed['document']) || !$parsed['document'] instanceof \stdClass) {
-                        return ['catalog' => null, 'issues' => [[
-                            'family' => 'definition-invalid',
-                            'code' => 'CDS_READ_SOURCE_INVALID',
-                            'at' => ReadResolver::pointer('sources', $sourceId),
-                        ]]];
-                    }
-                    $sources[$kind][$sourceId] = $parsed['document'];
+                    $sources[$kind][$sourceId] = $source;
                 }
             }
         }
@@ -124,20 +112,11 @@ final class ModuleObservedCdsCatalog
                 );
             }
         }
-        if (count($providers) > 256) {
-            return ['catalog' => null, 'issues' => [[
-                'code' => 'MODULE_OBSERVATION_LIMIT',
-                'providerId' => 'module',
-                'sourceId' => 'observations',
-                'path' => '',
-            ]]];
+        $catalog = PhysicalCatalog::fromSources($dictionary->catalog, $sources, $providers, $write);
+        if ($catalog instanceof ReadResult) {
+            $projection = $catalog->projection();
+            return ['catalog' => null, 'issues' => self::issues($projection->issues ?? [])];
         }
-        $definitions = (object) [
-            'physical' => new \stdClass(),
-            'logical' => (object) $sources['logical'],
-            'projections' => (object) $sources['projections'],
-        ];
-        $catalog = new PhysicalCatalog($dictionary->catalog, $definitions, $providers, $write);
         return ['catalog' => $catalog, 'issues' => []];
     }
 
@@ -152,8 +131,8 @@ final class ModuleObservedCdsCatalog
             return $result;
         }
         foreach ($issues as $issue) {
-            if (is_array($issue)) {
-                $result[] = $issue;
+            if ($issue instanceof \stdClass) {
+                $result[] = (array) $issue;
             }
         }
         return $result;
