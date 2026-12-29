@@ -38,3 +38,8 @@ policies demonstrate access control but are not production authentication.
 
 See the detailed [read guide](../../../module-read.md),
 [write guide](../../../module-write.md) and [database grants](../../../database-grants.md).
+
+Module target declarations are adapted to the ARP publication API. ARP checks
+projection references, exact field membership and operation subsets. The
+application retains module selection, pagination and operation-specific access
+policies; publication does not grant authorization.

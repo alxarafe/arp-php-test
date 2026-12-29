@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace ArpPhpTest\Modules;
 
 use Alxarafe\Arp\Dictionary\Cds\ListGetHost;
-use Alxarafe\Arp\Dictionary\Cds\ReadCatalog;
 use Alxarafe\Arp\MariaDb\MariaDbRecordReader;
 use ArpPhpTest\Infrastructure\DatabaseConfiguration;
 use DomainException;
@@ -30,7 +29,7 @@ final class ModuleReadService
         $this->targets = self::collectTargets($manifests);
         $catalogBuilder ??= new ModuleObservedCdsCatalog($database);
         $catalog = $catalogBuilder->readCatalog($manifests);
-        self::validateTargets($catalog, $this->targets);
+        ModulePublications::validate($catalog, $this->targets, 'Read');
         $connect = static fn (): PDO => $database->connect();
         $policy = new DemoReadPolicy($this->targets);
         $this->host = new ListGetHost(
@@ -88,61 +87,5 @@ final class ModuleReadService
             }
         }
         return $targets;
-    }
-
-    /**
-     * @param array<string, array{
-     *     id: string,
-     *     projection: string,
-     *     fields: list<string>,
-     *     operations: list<string>,
-     *     defaultLimit: int,
-     *     maxLimit: int
-     * }> $targets
-     */
-    private static function validateTargets(
-        ReadCatalog $catalog,
-        array $targets,
-    ): void {
-        $snapshot = $catalog->resolve();
-        if (!$snapshot->valid) {
-            return;
-        }
-        $resolved = $snapshot->projection();
-        $projections = (array) $resolved;
-        $views = $projections['projections'] ?? null;
-        if (!is_array($views)) {
-            throw new DomainException('CDS projection is invalid');
-        }
-        foreach ($targets as $id => $target) {
-            try {
-                $projection = (array) ListGetHost::find($views, $target['projection']);
-            } catch (\Throwable) {
-                throw new DomainException("Read target '{$id}' references an unknown projection");
-            }
-            $rawFields = $projection['fields'] ?? null;
-            $rawOperations = $projection['operations'] ?? null;
-            if (!is_array($rawFields) || !is_array($rawOperations)) {
-                throw new DomainException("Read target '{$id}' projection is invalid");
-            }
-            $fields = [];
-            foreach ($rawFields as $field) {
-                if (!is_object($field) || !isset($field->name) || !is_string($field->name)) {
-                    throw new DomainException("Read target '{$id}' projection is invalid");
-                }
-                $fields[] = $field->name;
-            }
-            $declared = $target['fields'];
-            sort($fields, SORT_STRING);
-            sort($declared, SORT_STRING);
-            if ($declared !== $fields) {
-                throw new DomainException("Read target '{$id}' fields do not match its projection");
-            }
-            foreach ($target['operations'] as $operation) {
-                if (!in_array($operation, $rawOperations, true)) {
-                    throw new DomainException("Read target '{$id}' operation is not exposed by its projection");
-                }
-            }
-        }
     }
 }
