@@ -43,3 +43,8 @@ Module target declarations are adapted to the ARP publication API. ARP checks
 projection references, exact field membership and operation subsets. The
 application retains module selection, pagination and operation-specific access
 policies; publication does not grant authorization.
+
+Observed CDS catalogs use `PhysicalCatalog::fromSources()`. The application selects
+module sources and configures observation providers; ARP prepares documents and
+checks composition limits. Intake failures retain ARP diagnostics, including
+`CDS_READ_LIMIT`. Module file access failures remain application diagnostics.
